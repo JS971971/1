@@ -199,6 +199,7 @@ public class FlatMonteCarloArchetypeTest extends AITest {
         AssertJUnit.assertEquals("Lightning Bolt", bolt.getHostCard().getName());
 
         final FlatMonteCarloPicker.Config cfg = FlatMonteCarloPicker.Config.fromProfile(brainOf(ai), ai);
+        cfg.workers = 1; // the exact count is a promise of the one-thread loop; several threads play a batch at a time
         final FlatMonteCarloPicker.Result result = FlatMonteCarloPicker.choose(ai, plays, cfg,
                 sa -> brainOf(ai).canPlaySa(sa) == AiPlayDecision.WillPlay);
 

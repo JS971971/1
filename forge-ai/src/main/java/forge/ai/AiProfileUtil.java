@@ -88,6 +88,7 @@ public class AiProfileUtil {
         for (String profile : availableProfiles) {
             loadedProfiles.put(profile, loadProfile(profile));
         }
+        PodStyles.addMissing(loadedProfiles);
     }
     
     /**
@@ -174,6 +175,11 @@ public class AiProfileUtil {
                 if (child.endsWith(AI_PROFILE_EXT)) {
                     availableProfiles.add(child.substring(0, child.length() - AI_PROFILE_EXT.length()));
                 }
+            }
+        }
+        for (final String style : PodStyles.names()) {
+            if (loadedProfiles.containsKey(style) && !availableProfiles.contains(style)) {
+                availableProfiles.add(style);
             }
         }
 

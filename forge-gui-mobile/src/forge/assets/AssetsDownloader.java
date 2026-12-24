@@ -115,6 +115,10 @@ public class AssetsDownloader {
                     verifyUpdatable = !StringUtils.isEmpty(version) && !versionString.equals(version);
                 }
 
+                if (GuiBase.isAndroid()) {
+                    // this fork's app is signed with its own key: the official one cannot be installed over it
+                    verifyUpdatable = false;
+                }
                 if (verifyUpdatable) {
                     Forge.getSplashScreen().prepareForDialogs();
 

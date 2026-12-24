@@ -354,3 +354,5 @@ FLAT_MC_OPPONENT_LOOKAHEAD=40
 FLAT_MC_OPPONENT_RESPONSES=true
 FLAT_MC_LAND_CHOICE=true
 FLAT_MC_REACTIVE=true
+# samples played at the same time: 0 = as many as the device can take, 1 = one after the other
+FLAT_MC_THREADS=0

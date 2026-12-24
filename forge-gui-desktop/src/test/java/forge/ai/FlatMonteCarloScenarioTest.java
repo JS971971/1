@@ -318,8 +318,10 @@ public class FlatMonteCarloScenarioTest extends AITest {
             }
         }
 
-        FlatMonteCarloPicker.Result result = FlatMonteCarloPicker.choose(ai, approved,
-                FlatMonteCarloPicker.Config.fromProfile(brainOf(ai), ai), sa -> brainOf(ai).canPlaySa(sa) == AiPlayDecision.WillPlay);
+        final FlatMonteCarloPicker.Config cfg = FlatMonteCarloPicker.Config.fromProfile(brainOf(ai), ai);
+        cfg.workers = 1; // the exact count is a promise of the one-thread loop; several threads play a batch at a time
+        FlatMonteCarloPicker.Result result = FlatMonteCarloPicker.choose(ai, approved, cfg,
+                sa -> brainOf(ai).canPlaySa(sa) == AiPlayDecision.WillPlay);
 
         AssertJUnit.assertFalse("must not hold back when the game can be won now: " + result, result.hold);
         AssertJUnit.assertEquals(String.valueOf(result), "wins", result.reason);
