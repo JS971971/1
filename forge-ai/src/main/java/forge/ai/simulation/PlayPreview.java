@@ -118,7 +118,8 @@ public final class PlayPreview {
             System.err.println("[preview] " + sa.getHostCard() + "\n  - " + gone + "\n  + " + come);
         }
         // In answer to something, or in combat, losing a card can be the point (a flicker, a sacrifice): not judged there.
-        if (!responding && !game.getPhaseHandler().inCombat() && !searchesLibrary(sa) && onlyCosts(before, after, mineBefore, new Holdings(simAi, spell), theirsBefore, holdings(simAi))) {
+        if (!responding && !game.getPhaseHandler().inCombat() && !searchesLibrary(sa)
+                && !TrialPlay.hasRulesOfItsOwn(sa) && onlyCosts(before, after, mineBefore, new Holdings(simAi, spell), theirsBefore, holdings(simAi))) {
             return "only-hurts-itself";
         }
         return null;

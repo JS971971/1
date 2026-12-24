@@ -95,6 +95,8 @@ final class StateDigest {
         b.append(" traits=").append(c.getSpellAbilities().size()).append(',').append(c.getTriggers().size()).append(',')
                 .append(c.getStaticAbilities().size()).append(',').append(c.getReplacementEffects().size());
         b.append(" said=").append(c.getChosenType()).append(c.getNamedCard()).append(c.getImprintedCards().size()).append(" lvl=").append(c.getClassLevel()).append(c.isMonstrous());
+        b.append(" doors=").append(c.getUnlockedRoomNames()).append(c.isSaddled()).append(c.isSolved()).append(c.isRenowned())
+                .append(c.getChosenColors()).append(c.getChosenNumber()).append(c.getChosenPlayer());
         return b.toString();
     }
 

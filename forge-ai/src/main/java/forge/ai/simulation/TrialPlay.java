@@ -52,8 +52,10 @@ import java.util.Set;
  * Values are in hundredths of a card: a card in hand is 100.
  */
 public final class TrialPlay {
-    /** The play loses the game, or cannot be tried. */
+    /** The play cannot be tried. */
     public static final int NEVER = Integer.MIN_VALUE / 4;
+    /** The play loses the game. */
+    private static final int SUICIDE = NEVER + 1;
     private static final int LOST = -100000;
     /** The most one deal of the hidden cards can count for: the AI may be dead without the play in one of them. */
     private static final int BIG = 1000;
@@ -91,7 +93,12 @@ public final class TrialPlay {
         if (!creatureOrSo && isInstantSpeed(sa) && !isAMomentFor(sa)) {
             return false; // it keeps: nobody sacrifices a creature in their upkeep because they can
         }
-        final int least = !sa.isSpell() ? 5 : sa.getHostCard().isPermanent() ? -40 : -10;
+        if (hasRulesOfItsOwn(sa)) {
+            return true;
+        }
+        // suspending or foretelling a card is a way to cast it
+        final boolean fromHand = !sa.isSpell() && sa.getHostCard().isInZone(ZoneType.Hand);
+        final int least = !sa.isSpell() && !fromHand ? 5 : fromHand || sa.getHostCard().isPermanent() ? -40 : 10;
         final String key = board() + AiController.castKey(sa) + sa.getAllTargetChoices();
         Integer gain = tried.get(key);
         if (gain == null) {
@@ -105,6 +112,11 @@ public final class TrialPlay {
         return gain >= least;
     }
 
+    /** The script names AI logic made for this very card (Sleeper Agent, Restore Balance): that knows better than one turn can show. */
+    static boolean hasRulesOfItsOwn(final SpellAbility sa) {
+        return sa.hasParam("AILogic") || sa.isSpell() && sa.getHostCard().hasSVar("AICastLogic");
+    }
+
     private boolean isAMomentFor(final SpellAbility sa) {
         return leastGain() >= 0 && (game.getStack().isEmpty() && game.getPhaseHandler().is(PhaseType.MAIN2, ai) || suitsTheMoment(sa));
     }
@@ -115,7 +127,8 @@ public final class TrialPlay {
      * (a fog, card selection, a set-up for later) do not show in the position.
      */
     public boolean isBlunder(final SpellAbility sa) {
-        if (sa.isLandAbility() || sa.isManaAbility() || sa.getHostCard() == null || !couldBackfire(sa)) {
+        if (sa.isLandAbility() || sa.isManaAbility() || sa.getHostCard() == null || hasRulesOfItsOwn(sa)
+                || !couldBackfire(sa) && ai.getLife() > 5) {
             return false;
         }
         final Card host = sa.getHostCard();
@@ -520,7 +533,7 @@ public final class TrialPlay {
                 return NEVER;
             }
             if (with == LOST && base != LOST) {
-                return NEVER; // it may not happen, but who would risk it
+                return SUICIDE; // it may not happen, but who would risk it
             }
             // a turn that is skipped does not show in the position: count the turns that went by instead
             final int gain = Math.max(-BIG, Math.min(BIG, with - base)) + 150 * Integer.signum(without.get(deal)[1] - turns[0]);
@@ -699,7 +712,7 @@ public final class TrialPlay {
             }
         }
         // mana is worth a card until there is plenty of it
-        value += 110 * Math.min(rocks, Math.max(0, 8 - lands)) + 40 * Math.max(0, rocks - Math.max(0, 8 - lands));
+        value += 130 * Math.min(rocks, Math.max(0, 8 - lands)) + 40 * Math.max(0, rocks - Math.max(0, 8 - lands));
         for (final Card c : p.getGame().getCardsIn(ZoneType.Battlefield)) {
             // what an aura does to a creature shows in the creature: this is for the rest of it
             if (c.isAura() && c.getController() == p) {
@@ -739,12 +752,12 @@ public final class TrialPlay {
         if (c.isLand()) {
             return 90;
         }
-        return c.isToken() ? 40 : Math.min(220, 65 + 25 * c.getCMC());
+        return (c.isToken() ? 40 : Math.min(220, 65 + 25 * c.getCMC())) + 90 * c.getUnlockedRoomNames().size();
     }
 
     private void note(final SpellAbility sa, final int gain, final String verdict) {
         if (Boolean.getBoolean("flatmc.trial")) {
-            System.err.println("[trial] " + verdict + " " + (gain == NEVER ? "never" : gain) + " | " + sa.getHostCard() + " | "
+            System.err.println("[trial] " + verdict + " " + (gain == NEVER ? "never" : gain == SUICIDE ? "suicide" : gain) + " | " + sa.getHostCard() + " | "
                     + game.getPhaseHandler().getPhase() + " | " + sa.getAllTargetChoices() + " | " + sa);
         }
     }

@@ -2513,7 +2513,7 @@ public class AiController {
                 return sa;
             }
             String problem = PlayPreview.problem(player, sa);
-            if (problem == null && getTrials().isBlunder(sa)) {
+            if (problem == null && !deckPlan(player).combos.isKeyCard(sa.getHostCard()) && getTrials().isBlunder(sa)) {
                 problem = "worse-off";
             }
             if (problem == null) {
