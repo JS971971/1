@@ -2547,7 +2547,7 @@ public class AiController {
 
     /** A card marked AI:RemoveDeck:All that no plan of the deck speaks for: it is played when a trial says it is any good. */
     private boolean needsTrial(final SpellAbility sa) {
-        return triesCards() && sa.getHostCard() != null && ComputerUtilCard.isCardRemAIDeck(sa.getHostCard())
+        return triesCards() && TrialPlay.isNeeded(sa) && ComputerUtilCard.isCardRemAIDeck(sa.getHostCard())
                 && (!flatMonteCarloActive() || isFlatMcOnlyPlay(sa));
     }
 

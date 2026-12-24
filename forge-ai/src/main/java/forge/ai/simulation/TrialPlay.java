@@ -80,6 +80,9 @@ public final class TrialPlay {
     /** Whether the card logic is known not to understand this play, so that it has to be tried to be trusted. */
     public static boolean isNeeded(final SpellAbility sa) {
         final Card host = sa.getHostCard();
+        if (sa.getApi() == ApiType.Subgame || sa.getApi() == ApiType.RestartGame) {
+            return false; // no
+        }
         if (host == null || sa.isLandAbility() || sa.isManaAbility()) {
             return false;
         }
@@ -98,7 +101,14 @@ public final class TrialPlay {
         }
         // suspending or foretelling a card is a way to cast it
         final boolean fromHand = !sa.isSpell() && sa.getHostCard().isInZone(ZoneType.Hand);
-        final int least = !sa.isSpell() && !fromHand ? 5 : fromHand || sa.getHostCard().isPermanent() ? -40 : 10;
+        final int least;
+        if (fromHand || sa.isSpell() && sa.getHostCard().isPermanent()) {
+            least = isManaRock(sa.getHostCard()) ? -70 : -40; // it will not get any better by waiting
+        } else if (sa.isSpell()) {
+            least = drawsACard(sa) ? 0 : 10;
+        } else {
+            least = 5;
+        }
         final String key = board() + AiController.castKey(sa) + sa.getAllTargetChoices();
         Integer gain = tried.get(key);
         if (gain == null) {
@@ -110,6 +120,15 @@ public final class TrialPlay {
             note(sa, gain, gain >= least ? "agreed" : "refused");
         }
         return gain >= least;
+    }
+
+    private static boolean drawsACard(final SpellAbility sa) {
+        for (SpellAbility part = sa; part != null; part = part.getSubAbility()) {
+            if (part.getApi() == ApiType.Draw || part.getApi() == ApiType.DelayedTrigger) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The script names AI logic made for this very card (Sleeper Agent, Restore Balance): that knows better than one turn can show. */
@@ -127,8 +146,11 @@ public final class TrialPlay {
      * (a fog, card selection, a set-up for later) do not show in the position.
      */
     public boolean isBlunder(final SpellAbility sa) {
-        if (sa.isLandAbility() || sa.isManaAbility() || sa.getHostCard() == null || hasRulesOfItsOwn(sa)
-                || !couldBackfire(sa) && ai.getLife() > 5) {
+        if (sa.isLandAbility() || sa.isManaAbility() || sa.getHostCard() == null || hasRulesOfItsOwn(sa)) {
+            return false;
+        }
+        final boolean twoEdged = couldBackfire(sa);
+        if (!twoEdged && ai.getLife() > 5) {
             return false;
         }
         final Card host = sa.getHostCard();
@@ -142,11 +164,11 @@ public final class TrialPlay {
             }
             gain = gain(sa);
             tried.put(key, gain);
-            if (gain != NEVER && gain < least) {
+            if (gain == SUICIDE || twoEdged && gain != NEVER && gain < least) {
                 note(sa, gain, "blunder");
             }
         }
-        return gain != NEVER && gain < least;
+        return gain == SUICIDE || twoEdged && gain != NEVER && gain < least;
     }
 
     /** What these do, they do to everybody, or to whoever has the most to lose. */
@@ -562,12 +584,16 @@ public final class TrialPlay {
                 // somebody else's library: their best card is gone, but nothing is won
                 return part.usesTargeting() || part.hasParam("DefinedPlayer") ? CARD : CHOSEN_CARD;
             }
-            if (part.getApi() == ApiType.AddTurn && !part.usesTargeting()) {
-                return 150;
+            if (part.getApi() == ApiType.AddTurn) {
+                final Player whose = part.usesTargeting() ? part.getTargets().getFirstTargetedPlayer() : null;
+                return whose != null && whose.isOpponentOf(part.getActivatingPlayer()) ? -150 : 150;
+            }
+            if (part.getApi() == ApiType.Dig && !part.usesTargeting()) {
+                return 50; // the best of several cards
             }
             draws |= part.getApi() == ApiType.Draw;
             if (draws && part.getApi() == ApiType.Discard) {
-                return 35; // the worst card for a new one
+                return sa.isSpell() ? 110 : 35; // the worst cards for new ones, and a look at them
             }
         }
         return 0;
@@ -599,6 +625,8 @@ public final class TrialPlay {
             final Player me = sim.getSimulatedAiPlayer();
             copy.AI_TIMEOUT = Math.min(copy.AI_TIMEOUT, 1);
             HiddenInfoShuffler.shuffle(copy, sim.getGameCopier(), ai, new Random(seed));
+            final Set<Integer> unknown = new HashSet<>();
+            me.getCardsIn(ZoneType.Library).forEach(c -> unknown.add(c.getId()));
             if (sa != null && !sim.applySpellAbility(sa, false)) {
                 return NEVER;
             }
@@ -625,7 +653,10 @@ public final class TrialPlay {
             if (!me.isInGame() || copy.isGameOver()) {
                 return me.hasWon() ? -LOST : LOST;
             }
-            final int value = position(me);
+            if (Boolean.getBoolean("flatmc.trialstate")) {
+                System.err.println("[state] " + (sa == null ? "without" : sa.getHostCard()) + " " + position(me, unknown) + " " + StateDigest.of(copy, null));
+            }
+            final int value = position(me, unknown);
             if (sa != null && mentions(sa, "LosesGame")) {
                 // the bill may only come at the end of that turn (Final Fortune)
                 for (int i = 0; i < 3; i++) {
@@ -677,24 +708,26 @@ public final class TrialPlay {
     }
 
     /** How the AI stands, all opponents taken together counting for a bit more than one of them would. */
-    private static int position(final Player me) {
+    private static int position(final Player me, final Set<Integer> unknown) {
         int theirs = 0;
         int n = 0;
         for (final Player opp : me.getOpponents()) {
-            theirs += holdings(opp);
+            theirs += holdings(opp, unknown);
             n++;
         }
-        return holdings(me) - (n <= 1 ? theirs : (int) (theirs * (1 + 0.4 * (n - 1)) / n));
+        return holdings(me, unknown) - (n <= 1 ? theirs : (int) (theirs * (1 + 0.4 * (n - 1)) / n));
     }
 
-    private static int holdings(final Player p) {
+    /** @param unknown the cards the AI has yet to draw: one is as good as another, or the luck of the draw would decide */
+    private static int holdings(final Player p, final Set<Integer> unknown) {
         final int life = p.getLife();
         // the last few points are worth the most, and nobody cares much whether it is 60 or 65
         int value = 8 * Math.min(60, Math.max(life, 0)) + 14 * Math.min(12, Math.max(life, 0)) + 25 * Math.min(5, Math.max(life, 0));
         value -= 20 * p.getPoisonCounters();
         final int inPlay = (int) p.getCardsIn(ZoneType.Battlefield).stream().filter(c -> c.isLand() && !c.isCreature()).count();
         // with plenty of lands in play, another one in hand is hardly a card
-        final int spareLands = Math.max(0, (int) p.getCardsIn(ZoneType.Hand).stream().filter(Card::isLand).count() - Math.max(0, 7 - inPlay));
+        final int spareLands = Math.max(0, (int) p.getCardsIn(ZoneType.Hand).stream()
+                .filter(c -> c.isLand() && !unknown.contains(c.getId())).count() - Math.max(0, 7 - inPlay));
         final int hand = p.getCardsIn(ZoneType.Hand).size() - spareLands;
         final int keeps = p.isUnlimitedHandSize() ? hand : Math.min(hand, p.getMaxHandSize());
         value += CARD * keeps + CARD / 5 * (hand - keeps) + CARD / 4 * spareLands;
@@ -710,6 +743,7 @@ public final class TrialPlay {
             } else if (!c.isAura()) {
                 value += valueOf(c);
             }
+            value += (CARD - 20) * c.getImprintedCards().size();
         }
         // mana is worth a card until there is plenty of it
         value += 130 * Math.min(rocks, Math.max(0, 8 - lands)) + 40 * Math.max(0, rocks - Math.max(0, 8 - lands));
@@ -719,6 +753,13 @@ public final class TrialPlay {
                 value += CARD - 5;
             }
         }
+        int playable = 0;
+        for (final Card c : p.getGame().getCardsIn(ZoneType.Exile)) {
+            if (!c.mayPlay(p).isEmpty()) {
+                playable++;
+            }
+        }
+        value += (CARD - 30) * Math.min(2, playable); // as good as in hand, for as long as it lasts
         for (final Card c : p.getCardsIn(ZoneType.Exile)) {
             if (c.isForetold() || c.isPlotted() || c.getCounters(CounterEnumType.TIME) > 0 && c.hasKeyword(Keyword.SUSPEND)) {
                 value += CARD - 10; // paid for, or on its way
