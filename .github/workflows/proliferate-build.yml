@@ -1,8 +1,11 @@
 name: Build Proliferate (PC and Android)
 
-# Builds this fork for personal use. Run it from the Actions tab; the results are under "Artifacts" on the run's page.
+# Builds this fork for personal use, on every push to the branch below. The results are under "Artifacts" on the run's page
+# in the Actions tab. (GitHub only offers the manual "Run workflow" button once this file is on the default branch.)
 # Nothing is published. The Android app is signed with a throwaway debug key, so it needs no secrets.
 on:
+  push:
+    branches: [proliferate-table-ai]
   workflow_dispatch:
 
 permissions:
