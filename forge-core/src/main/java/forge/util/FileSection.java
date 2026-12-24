@@ -17,8 +17,6 @@
  */
 package forge.util;
 
-import com.google.common.collect.HashBasedTable;
-import com.google.common.collect.Table;
 import org.apache.commons.lang3.StringUtils;
 
 import java.text.NumberFormat;
@@ -48,7 +46,8 @@ public class FileSection {
     public static final Pattern COLON_KV_SEPARATOR = Pattern.compile(Pattern.quote(":"));
     private static final String BAR_PAIR_SPLITTER = Pattern.quote("|");
 
-    private static final Table<String, Pattern, Map<String, String>> parseToMapCache = HashBasedTable.create();
+    // every ability of every card goes through here, from several threads when games are simulated side by side
+    private static final Map<Pattern, Map<String, Map<String, String>>> parseToMapCache = new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
      * Parses the key=value text line and return a HashMap
@@ -58,7 +57,8 @@ public class FileSection {
      * @return a HashMap
      */
     public static Map<String, String> parseToMap(final String line, final Pattern kvSeparator) {
-        Map<String, String> cached = parseToMapCache.get(line, kvSeparator);
+        final Map<String, Map<String, String>> cache = parseToMapCache.computeIfAbsent(kvSeparator, k -> new java.util.concurrent.ConcurrentHashMap<>());
+        Map<String, String> cached = cache.get(line);
         if (cached != null) {
             return cached;
         }
@@ -71,7 +71,7 @@ public class FileSection {
             }
         }
         cached = Collections.unmodifiableMap(result);
-        parseToMapCache.put(line, kvSeparator, cached);
+        cache.put(line, cached);
         return cached;
     }
 

@@ -180,7 +180,7 @@ public final class CardEdition implements Comparable<CardEdition> {
         return draftOptions;
     }
 
-    private static final Map<String, String> sortableCollNumberLookup = new HashMap<>();
+    private static final Map<String, String> sortableCollNumberLookup = new java.util.concurrent.ConcurrentHashMap<>();
     /**
      * This method implements the main strategy to allow for natural ordering of collectorNumber
      * (i.e. "1" < "10"), overloading the default lexicographic order (i.e. "10" < "1").

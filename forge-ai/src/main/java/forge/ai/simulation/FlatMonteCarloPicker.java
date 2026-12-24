@@ -3989,6 +3989,13 @@ public final class FlatMonteCarloPicker {
             where.append(i == 0 ? " @ " : " < ").append(trace[i].getClassName().replaceAll(".*\\.", "")).append('.')
                     .append(trace[i].getMethodName()).append(':').append(trace[i].getLineNumber());
         }
+        for (Throwable cause = e.getCause(); cause != null; cause = cause.getCause()) {
+            final StackTraceElement[] at = cause.getStackTrace();
+            where.append(" caused by ").append(cause);
+            for (int i = 0; i < Math.min(4, at.length); i++) {
+                where.append(" < ").append(at[i].getClassName().replaceAll(".*\\.", "")).append('.').append(at[i].getMethodName()).append(':').append(at[i].getLineNumber());
+            }
+        }
         FlatMonteCarloStats.noteFailure(String.valueOf(e) + where);
         if (TOTAL_FAILURES.incrementAndGet() <= 5) {
             System.err.println("Flat Monte Carlo rollout failed, using the heuristic choice instead: " + e);
