@@ -582,7 +582,7 @@ public final class CardType implements Comparable<CardType>, CardTypeView {
 
     @Override
     public boolean isSaga() {
-        return hasSubtype("Saga");
+        return subtypes.contains("Saga"); // never a creature type; asked for every card on every replacement check
     }
 
     @Override

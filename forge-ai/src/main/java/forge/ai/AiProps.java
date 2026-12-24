@@ -190,7 +190,18 @@ public enum AiProps {
     FLAT_MC_LAND_CHOICE("true"),
     /** Plan the next land drops against the colours and costs of the hand and the commander (see LandPlanner). */
     LAND_PLANNER("true"),
-    FLAT_MC_REACTIVE("true");
+    FLAT_MC_REACTIVE("true"),
+    /** Samples played at the same time: 0 = as many as the device can take, 1 = one after the other. */
+    FLAT_MC_THREADS("0"),
+    // Games with several opponents (Commander pods); none of these does anything in a duel. See simulation.TableView.
+    /** Look at the whole table: every opponent's turn is played out, and the leader's board counts for more. */
+    TABLE_AWARE("true"),
+    /** Percent: how much opponents' life totals and knocking a player out matter (0-400). */
+    TABLE_AGGRESSION("100"),
+    /** Percent of the attention that goes to the strongest opponent (0-100, about 33 = everyone alike). */
+    TABLE_THREAT_FOCUS("60"),
+    /** Opponents' turns played out before a line is scored: 0 = as many as the device can take. */
+    TABLE_LOOKAHEAD_TURNS("0");
     // Experimental features, must be promoted or removed after extensive testing and, ideally, defaulting
     // <-- There are no experimental options here -->
 

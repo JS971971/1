@@ -1,0 +1,57 @@
+name: Build Proliferate (PC and Android)
+
+# Builds this fork for personal use. Run it from the Actions tab; the results are under "Artifacts" on the run's page.
+# Nothing is published. The Android app is signed with a throwaway debug key, so it needs no secrets.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'maven'
+      - name: Build
+        run: mvn -U -B clean install -P windows-linux -Dmaven.test.skip=true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: proliferate-pc
+          path: |
+            forge-installer/target/*.tar.bz2
+            forge-installer/target/*.jar
+          if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'maven'
+      - name: Set up Android tools
+        run: |
+          JAVA_HOME=${JAVA_HOME_17_X64} ${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager --sdk_root=$ANDROID_SDK_ROOT --install "build-tools;35.0.0" "platform-tools" "platforms;android-35"
+      - name: Install Android maven plugin
+        run: |
+          d=~/.m2/repository/com/simpligility/maven/plugins/android-maven-plugin/4.6.2
+          mkdir -p "$d"
+          for e in jar pom; do
+            curl -fL -o "$d/android-maven-plugin-4.6.2.$e" "https://github.com/Card-Forge/android-maven-plugin/releases/download/4.6.2/android-maven-plugin-4.6.2.$e"
+          done
+          mvn -B install -Dmaven.test.skip=true
+      - name: Build
+        run: mvn -U -B -P android-test-build verify -Dandroid.sdk.path=$ANDROID_SDK_ROOT -Dandroid.buildToolsVersion=35.0.0 -Dmaven.test.skip=true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: proliferate-android
+          path: forge-gui-android/target/*.apk
+          if-no-files-found: error

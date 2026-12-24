@@ -1,0 +1,147 @@
+package forge.ai.simulation;
+
+import forge.ai.AiController;
+import forge.ai.AiProps;
+import forge.game.Game;
+import forge.game.card.Card;
+import forge.game.card.CounterEnumType;
+import forge.game.player.Player;
+import forge.game.player.PlayerCollection;
+import forge.game.zone.ZoneType;
+
+import java.util.Arrays;
+
+/**
+ * How a position looks to a player at a table with several opponents (a Commander pod).
+ * <p>
+ * The evaluator the rollouts share was made for two players: it subtracts the board of every opponent in full, averages
+ * their life totals, and most terms look at the "weakest opponent" only. At a table of four that makes the AI value a
+ * removal spell on a harmless board as much as one on the board that is about to win, see ten points of damage as next
+ * to nothing, and even score a kill as a loss on life (the low life total leaves the average). The terms here correct
+ * that, and are zero as soon as a single opponent is left, so duels are scored exactly as before.
+ */
+public final class TableView {
+    /** What the opponents' boards weigh together against the AI's own; how that is split depends on the threat focus. */
+    private static final double TABLE_WEIGHT = 1.3;
+    /** A player out of the game: one opponent less to beat, and one less who can answer or attack the AI. */
+    static final int ELIMINATION_VALUE = 700;
+    /** Per point of life missing from a starting total, rising to twice as much as the opponent gets close to dead. */
+    private static final double LIFE_PRESSURE = 2.5;
+    private static final int OPPONENT_CARD_VALUE = 12;
+
+    /** The settings of one AI player for games with several opponents, from its profile (see {@link AiProps}). */
+    public static final class Style {
+        /** Percent: how much life totals and knocking players out matter. */
+        public int aggression = 100;
+        /** Percent of the attention that goes to the strongest opponent; an even split between three would be 33. */
+        public int threatFocus = 60;
+
+        static Style fromProfile(final AiController ai) {
+            final Style s = new Style();
+            s.aggression = clamp(ai.getIntProperty(AiProps.TABLE_AGGRESSION), 0, 400);
+            s.threatFocus = clamp(ai.getIntProperty(AiProps.TABLE_THREAT_FOCUS), 0, 100);
+            return s;
+        }
+
+        private static int clamp(final int v, final int min, final int max) {
+            return Math.max(min, Math.min(max, v));
+        }
+    }
+
+    private TableView() {
+    }
+
+    /** Whether more than one opponent is still in the game. */
+    public static boolean isMultiplayer(final Player ai) {
+        return ai != null && ai.getOpponents().size() > 1;
+    }
+
+    /** The value of what a player has on the battlefield, by the same rules as {@link GameStateEvaluator}. */
+    static int boardValue(final Game game, final Player viewer, final Player owner, final GameStateEvaluator eval) {
+        int sum = 0;
+        for (final Card c : owner.getCardsIn(ZoneType.Battlefield)) {
+            if (!DonateCombo.isGiftedTarget(viewer, c)) {
+                sum += eval.evalCard(game, viewer, c);
+            }
+        }
+        return sum;
+    }
+
+    /**
+     * The weights of the opponents' boards, strongest first. They add up to {@link #TABLE_WEIGHT} for any number of
+     * opponents, so that an AI at a table of four does not see itself three times behind when it is level with everyone.
+     */
+    static double[] weights(final int opponents, final int threatFocus) {
+        final double[] w = new double[opponents];
+        final double even = 1.0 / opponents;
+        final double first = Math.max(even, threatFocus / 100.0);
+        for (int i = 0; i < opponents; i++) {
+            w[i] = TABLE_WEIGHT * (i == 0 ? first : (1 - first) / (opponents - 1));
+        }
+        return w;
+    }
+
+    /** What has to be added to the shared evaluation of a position when there are, or were, several opponents. */
+    static int adjust(final Player simAi, final Style style) {
+        if (style == null) {
+            return 0;
+        }
+        final Game game = simAi.getGame();
+        int gone = 0;
+        for (final Player p : game.getLostPlayers()) {
+            if (p.isOpponentOf(simAi)) {
+                gone++;
+            }
+        }
+        final PlayerCollection opponents = simAi.getOpponents();
+        if (opponents.size() + gone < 2) {
+            return 0;
+        }
+        final double aggression = style.aggression / 100.0;
+        double adj = gone * (ELIMINATION_VALUE * (0.5 + 0.5 * aggression));
+        final GameStateEvaluator eval = new GameStateEvaluator();
+        final int n = opponents.size();
+        final int[] boards = new int[n];
+        for (int i = 0; i < n; i++) {
+            boards[i] = boardValue(game, simAi, opponents.get(i), eval);
+        }
+        final int[] sorted = boards.clone();
+        Arrays.sort(sorted);
+        final double[] w = weights(n, style.threatFocus);
+        for (int i = 0; i < n; i++) {
+            adj += sorted[n - 1 - i] * (1 - w[i]); // the evaluator took the whole board off already
+        }
+        for (final Player opp : opponents) {
+            if (opp.cantLoseForZeroOrLessLife() || !opp.canLoseLife()) {
+                continue;
+            }
+            final double start = Math.max(1, opp.getStartingLife());
+            final double missing = Math.max(0, Math.min(start, start - opp.getLife()));
+            adj += aggression * LIFE_PRESSURE * missing * (1 + missing / start);
+        }
+        return (int) Math.round(adj);
+    }
+
+    /** How much of a threat an opponent is: what they have in play, cards in hand, and how close they are to dying. */
+    static int threat(final Player viewer, final Player opp) {
+        int t = boardValue(viewer.getGame(), viewer, opp, new GameStateEvaluator());
+        t += OPPONENT_CARD_VALUE * opp.getCardsIn(ZoneType.Hand).size();
+        t += 2 * Math.max(0, opp.getLife());
+        t += 60 * viewer.getCounters(CounterEnumType.POISON);
+        return t;
+    }
+
+    /** The opponent who is furthest ahead: whose permanents and spells matter most. Null when there is none. */
+    static Player leader(final Player ai) {
+        Player best = null;
+        int bestThreat = Integer.MIN_VALUE;
+        for (final Player opp : ai.getOpponents()) {
+            final int t = threat(ai, opp);
+            if (t > bestThreat) {
+                bestThreat = t;
+                best = opp;
+            }
+        }
+        return best;
+    }
+}

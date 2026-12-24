@@ -67,6 +67,7 @@ final class StrategicEvaluator {
             adj += ComboCatalog.term(simAi); // a known combo assembled in the hand and on the battlefield
             adj += AntiCombo.term(simAi); // the combo pieces the opponents have in play, on the stack or to bring back
             adj += DonateCombo.term(simAi); // harmful DonateMe permanents successfully given to an opponent
+            adj += TableView.adjust(simAi, cfg.table); // several opponents: who is ahead, who is nearly dead
         } catch (final RuntimeException e) {
             return 0; // a refinement only: never let it break a rollout
         }
@@ -219,8 +220,22 @@ final class StrategicEvaluator {
         return best;
     }
 
+    private static Player biggestThreatOwner(final Player simAi) {
+        Player best = null;
+        int bestThreat = -1;
+        for (final Player opp : simAi.getOpponents()) {
+            final int threat = biggestThreat(opp);
+            if (threat > bestThreat) {
+                bestThreat = threat;
+                best = opp;
+            }
+        }
+        return best;
+    }
+
     private static int answerTerm(final Player simAi) {
-        final Player opp = simAi.getWeakestOpponent();
+        // at a table the threat to keep an answer for is whichever is the biggest, not what the weakest player has
+        final Player opp = TableView.isMultiplayer(simAi) ? biggestThreatOwner(simAi) : simAi.getWeakestOpponent();
         if (opp == null) {
             return 0;
         }

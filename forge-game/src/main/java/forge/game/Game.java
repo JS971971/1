@@ -65,8 +65,9 @@ public class Game {
 
     private static final TaggedLogger netLog = Logger.tag("NETWORK");
 
-    private static int maxId = 0;
-    private static int nextId() { return ++maxId; }
+    // atomic: games are simulated on several threads, and an id must never repeat within one of them
+    private static final java.util.concurrent.atomic.AtomicInteger maxId = new java.util.concurrent.atomic.AtomicInteger();
+    private static int nextId() { return maxId.incrementAndGet(); }
 
     private boolean noGUIUser;
 
@@ -869,6 +870,13 @@ public class Game {
     }
     // Allows visiting cards in game without allocating a temporary list.
     public void forEachCardInGame(Visitor<Card> visitor, boolean withSideboard) {
+        forEachCardInGame(visitor, withSideboard, true);
+    }
+    /**
+     * @param withLibraries false leaves the libraries out: most of the cards of a game, so worth skipping when nothing
+     *                      in there can matter
+     */
+    public void forEachCardInGame(Visitor<Card> visitor, boolean withSideboard, boolean withLibraries) {
         for (final Player player : getPlayers()) {
             if (!visitor.visitAll(player.getZone(ZoneType.Graveyard).getCards())) {
                 return;
@@ -876,7 +884,7 @@ public class Game {
             if (!visitor.visitAll(player.getZone(ZoneType.Hand).getCards())) {
                 return;
             }
-            if (!visitor.visitAll(player.getZone(ZoneType.Library).getCards())) {
+            if (withLibraries && !visitor.visitAll(player.getZone(ZoneType.Library).getCards())) {
                 return;
             }
             if (!visitor.visitAll(player.getZone(ZoneType.Battlefield).getCards(false))) {

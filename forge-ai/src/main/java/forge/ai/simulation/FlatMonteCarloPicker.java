@@ -101,13 +101,13 @@ public final class FlatMonteCarloPicker {
     private static final double AGGRO_HOLD_FACTOR = 0.5;
 
     /** Why the last rollout that returned null did so, for the statistics (only read right after such a rollout). */
-    private static volatile String lastRolloutProblem = "?";
+    private static final ThreadLocal<String> LAST_ROLLOUT_PROBLEM = ThreadLocal.withInitial(() -> "?");
     /**
      * When a playout must give up: twice the decision's budget, the same as the hard deadline. The soft and hard deadlines are only checked
      * between rollouts, and a rollout is a series of heuristic decisions of its own, so one slow position could
      * otherwise take several times the budget (5 s were seen with the 2.5 s desktop budget).
      */
-    private static volatile long rolloutDeadlineNanos = Long.MAX_VALUE;
+    private static final ThreadLocal<Long> ROLLOUT_DEADLINE = ThreadLocal.withInitial(() -> Long.MAX_VALUE);
     private static final int ROLLOUT_DEADLINE_FACTOR = 2;
     /** Decisions slower than this are written down in the statistics, with where the time went. */
     private static final long SLOW_DECISION_NANOS = TimeUnit.MILLISECONDS.toNanos(2500);
@@ -122,7 +122,7 @@ public final class FlatMonteCarloPicker {
     }
 
     private static void checkRolloutDeadline() {
-        if (System.nanoTime() > rolloutDeadlineNanos) {
+        if (System.nanoTime() > ROLLOUT_DEADLINE.get()) {
             throw new RolloutTooSlow();
         }
     }
@@ -246,6 +246,12 @@ public final class FlatMonteCarloPicker {
         }
         /** What the deck is for; tilts the valuation a little (see {@link DeckPlan}). */
         public DeckPlan plan = DeckPlan.NONE;
+        /** The AI's style at a table with several opponents, null when it plays every game like a duel. */
+        public TableView.Style table = null;
+        /** With several opponents: how many of their turns are played out before a line is scored (0 = none extra). */
+        public int tableTurns = 0;
+        /** Samples played at the same time, each on a thread of its own. */
+        public int workers = 1;
         /** Compare the lands that can be played instead of taking the heuristic's land. */
         public boolean landChoice = true;
         /** Also decide on the opponent's turn: responses on the stack and instant-speed plays at their end step. */
@@ -280,6 +286,17 @@ public final class FlatMonteCarloPicker {
             cfg.landChoice = ai.getBoolProperty(AiProps.FLAT_MC_LAND_CHOICE);
             cfg.reactive = ai.getBoolProperty(AiProps.FLAT_MC_REACTIVE);
             cfg.controlFactor = controlFactor(player, cfg.categoryHold);
+            cfg.workers = RolloutPool.workers(intProp(ai, AiProps.FLAT_MC_THREADS, 0, 64),
+                    constrainedHeap() || player.getGame().getAIFlatMonteCarloLite());
+            if (ai.getBoolProperty(AiProps.TABLE_AWARE)) {
+                cfg.table = TableView.Style.fromProfile(ai);
+                cfg.tableTurns = intProp(ai, AiProps.TABLE_LOOKAHEAD_TURNS, 0, 7);
+                if (cfg.tableTurns == 0) {
+                    // around the table and back when the samples can share the work, else the next player only
+                    cfg.tableTurns = player.getGame().getAIFlatMonteCarloMax() && !constrainedHeap()
+                            ? Math.max(1, player.getOpponents().size()) : 1;
+                }
+            }
             return cfg;
         }
 
@@ -530,7 +547,7 @@ public final class FlatMonteCarloPicker {
             reportFailure(e);
             return new Result(heuristicChoice, heuristicChoice == null, false, 0, 0, System.nanoTime() - start, "error");
         } finally {
-            rolloutDeadlineNanos = Long.MAX_VALUE;
+            ROLLOUT_DEADLINE.remove();
         }
     }
 
@@ -562,7 +579,7 @@ public final class FlatMonteCarloPicker {
         }
         final long softDeadline = start + budget;
         final long hardDeadline = start + HARD_DEADLINE_FACTOR * budget;
-        rolloutDeadlineNanos = start + ROLLOUT_DEADLINE_FACTOR * budget;
+        ROLLOUT_DEADLINE.set(start + ROLLOUT_DEADLINE_FACTOR * budget);
         final long baseSeed = MyRandom.getRandom().nextLong();
 
         final int playoutPlays = playoutLength(player, cfg);
@@ -585,8 +602,68 @@ public final class FlatMonteCarloPicker {
         long maxRolloutNanos = 0;
         boolean tooSlow = false;
 
+        if (cfg.workers > 1) {
+            final ParallelSampler sampler = new ParallelSampler(player, cands, rcfg, revalidate, playoutPlays, mode, baseSeed, vals, count, invalid);
+            for (int r = 0; r < maxRounds; ) {
+                final List<Integer> racing = new ArrayList<>();
+                for (int c = 0; c < n; c++) {
+                    if (!invalid[c] && !pruned[c]) {
+                        racing.add(c);
+                    }
+                }
+                if (r > 0) {
+                    // Every line stays in the first batch, a later one has to fit into the time that is left.
+                    if (racing.size() < 2 || lowMemory()
+                            || System.nanoTime() + sampler.batchNanos > (r == sampler.firstRounds ? hardDeadline : softDeadline)) {
+                        break;
+                    }
+                }
+                final int rounds = Math.min(maxRounds - r, Math.max(1, cfg.workers / racing.size()));
+                rollouts += sampler.run(racing, r, rounds, cfg.workers);
+                evaluated = n;
+                r += rounds;
+                int winner = -1;
+                for (final int c : racing) {
+                    int wins = 0;
+                    while (wins < count[c] && vals[c][wins] == WIN_VALUE) {
+                        wins++;
+                    }
+                    // the same rule as below: a line that wins with several different hidden hands ends the search
+                    if (!cands.get(c).isHold() && wins >= WIN_CONFIRM_SAMPLES && wins == count[c] && winner < 0) {
+                        winner = c;
+                    }
+                    luckyWin[c] = wins > 0 && wins < count[c];
+                }
+                if (winner >= 0) {
+                    final Candidate won = cands.get(winner);
+                    if (won.attackers == null) {
+                        return new Result(won.sa, false, true, evaluated, rollouts, System.nanoTime() - start, "wins", prunedCount, won.target);
+                    }
+                    break; // an attack: the ordinary comparison below hands it over
+                }
+                if (cfg.pruning && r >= 2) {
+                    prunedCount += pruneBehind(vals, count, invalid, pruned, n, bonus0);
+                }
+            }
+            for (int c = 0; c < n; c++) {
+                for (int i = 0; i < count[c]; i++) {
+                    sum[c] += vals[c][i];
+                }
+            }
+            tooSlow = sampler.slow;
+            int usable = 0;
+            for (int c = 0; c < n; c++) {
+                if (!invalid[c] && count[c] > 0) {
+                    usable++;
+                }
+            }
+            if (usable < 2) {
+                evaluated = usable; // nothing to compare: keep the heuristic choice, and count it as too slow if it was
+            }
+        }
+
         rounds:
-        for (int r = 0; r < maxRounds; r++) {
+        for (int r = 0; r < maxRounds && cfg.workers <= 1; r++) {
             final long seed = baseSeed + r * SEED_STEP;
             final int active = r == 0 ? limitN : evaluated;
             int racing = 0;
@@ -634,7 +711,7 @@ public final class FlatMonteCarloPicker {
                 }
                 if (value == null) {
                     invalid[c] = true;
-                    FlatMonteCarloStats.noteUnsimulatable(cand.label() + (!stillWanted ? " [revalidate]" : !aimed ? " [target]" : " [" + lastRolloutProblem + "]"));
+                    FlatMonteCarloStats.noteUnsimulatable(cand.label() + (!stillWanted ? " [revalidate]" : !aimed ? " [target]" : " [" + LAST_ROLLOUT_PROBLEM.get() + "]"));
                 } else {
                     sum[c] += value;
                     vals[c][count[c]] = value;
@@ -790,6 +867,141 @@ public final class FlatMonteCarloPicker {
      * at least {@code rounds} samples (two at the least, or nothing can be compared), and the first line has had its
      * first already. Never fewer than two lines, never more than {@code n}.
      */
+    /**
+     * Plays the samples of a decision on several threads. The copies are made here, one after the other, on the thread
+     * that is deciding; the playouts, which are nearly all of the work, run side by side. Samples use the same seeds as the
+     * one-thread loop, so the lines are compared on the same hidden cards and the threads change nothing but the number.
+     */
+    private static final class ParallelSampler {
+        private final Player player;
+        private final List<Candidate> cands;
+        private final Config cfg;
+        private final Predicate<SpellAbility> revalidate;
+        private final int playoutPlays;
+        private final Mode mode;
+        private final long baseSeed;
+        private final long[][] vals;
+        private final int[] count;
+        private final boolean[] invalid;
+        /** How long the last batch took, the estimate for the next one. */
+        long batchNanos;
+        int firstRounds;
+        boolean slow;
+
+        ParallelSampler(final Player player, final List<Candidate> cands, final Config cfg, final Predicate<SpellAbility> revalidate,
+                        final int playoutPlays, final Mode mode, final long baseSeed, final long[][] vals, final int[] count,
+                        final boolean[] invalid) {
+            this.player = player;
+            this.cands = cands;
+            this.cfg = cfg;
+            this.revalidate = revalidate;
+            this.playoutPlays = playoutPlays;
+            this.mode = mode;
+            this.baseSeed = baseSeed;
+            this.vals = vals;
+            this.count = count;
+            this.invalid = invalid;
+        }
+
+        /** Plays rounds {@code first} to {@code first + rounds - 1} of these lines; returns how many samples were started. */
+        int run(final List<Integer> lines, final int first, final int rounds, final int workers) {
+            final long t0 = System.nanoTime();
+            final long deadline = ROLLOUT_DEADLINE.get();
+            final java.util.concurrent.ExecutorService pool = RolloutPool.get(workers);
+            // copies are big: no more of them at once than there are threads to play them
+            final java.util.concurrent.Semaphore room = new java.util.concurrent.Semaphore(workers + 1);
+            final Map<Integer, List<java.util.concurrent.Future<Long>>> results = new LinkedHashMap<>();
+            for (final int c : lines) {
+                results.put(c, new ArrayList<>());
+            }
+            int started = 0;
+            boolean finished = false;
+            try {
+                for (int r = first; r < first + rounds; r++) {
+                    for (final int c : lines) {
+                        if (invalid[c] || r > first && results.get(c).size() < r - first) {
+                            continue; // could not be set up: its samples have to stay in step with the rounds
+                        }
+                        AITimeoutTracker.check();
+                        if (System.nanoTime() > deadline) {
+                            slow = true;
+                            break;
+                        }
+                        final Candidate cand = cands.get(c);
+                        final boolean wanted = cand.isHold() || cand.extra || revalidate == null || revalidate.test(cand.sa);
+                        if (!wanted || cand.target != null && !applyTarget(cand.sa, cand.target)) {
+                            if (r == 0) {
+                                invalid[c] = true;
+                                FlatMonteCarloStats.noteUnsimulatable(cand.label() + (wanted ? " [target]" : " [revalidate]"));
+                            }
+                            continue;
+                        }
+                        final Sample sample = prepare(player, cand, baseSeed + r * SEED_STEP, mode);
+                        started++;
+                        if (sample == null || !sample.applied) {
+                            if (r == 0) {
+                                invalid[c] = true;
+                                FlatMonteCarloStats.noteUnsimulatable(cand.label() + (sample == null ? " [" + LAST_ROLLOUT_PROBLEM.get() + "]" : " [apply]"));
+                            }
+                            continue;
+                        }
+                        room.acquire();
+                        final long timeLeft = AITimeoutTracker.remainingNanos();
+                        results.get(c).add(pool.submit(() -> {
+                            final Object limit = timeLeft == Long.MAX_VALUE ? null : AITimeoutTracker.arm(System.nanoTime() + timeLeft, false);
+                            ROLLOUT_DEADLINE.set(deadline);
+                            try {
+                                return play(sample, cand, cfg, playoutPlays, mode);
+                            } catch (final AITimeoutTracker.Expired e) {
+                                LAST_ROLLOUT_PROBLEM.set("slow");
+                                return null;
+                            } finally {
+                                ROLLOUT_DEADLINE.remove();
+                                if (limit != null) {
+                                    AITimeoutTracker.disarm(limit);
+                                }
+                                room.release();
+                            }
+                        }));
+                    }
+                }
+                for (final Map.Entry<Integer, List<java.util.concurrent.Future<Long>>> e : results.entrySet()) {
+                    final int c = e.getKey();
+                    boolean inStep = count[c] == first;
+                    for (final java.util.concurrent.Future<Long> f : e.getValue()) {
+                        final Long value = f.get();
+                        if (value == null || !inStep) {
+                            inStep = false; // later samples would be compared with other hidden cards than their round's
+                            continue;
+                        }
+                        vals[c][count[c]++] = value;
+                    }
+                    if (count[c] == 0 && !invalid[c]) {
+                        invalid[c] = true; // not one sample could be played to the end
+                        slow |= System.nanoTime() > deadline;
+                    }
+                }
+                finished = true;
+            } catch (final InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new RolloutTooSlow();
+            } catch (final java.util.concurrent.ExecutionException e) {
+                throw new RuntimeException(e.getCause());
+            } finally {
+                if (!finished) {
+                    for (final List<java.util.concurrent.Future<Long>> fs : results.values()) {
+                        fs.forEach(f -> f.cancel(false));
+                    }
+                }
+            }
+            if (first == 0) {
+                firstRounds = rounds;
+            }
+            batchNanos = System.nanoTime() - t0;
+            return started;
+        }
+    }
+
     static int affordableLines(final long leftNanos, final long rolloutNanos, final int rounds, final int n) {
         final long perRollout = Math.max(1, rolloutNanos);
         final long fit = Math.max(0, leftNanos) / perRollout + 1;
@@ -1884,63 +2096,98 @@ public final class FlatMonteCarloPicker {
      */
     private static Long rollout(final Player player, final Candidate cand, final long seed, final Config cfg,
                                 final int playoutPlays, final Mode mode) {
-        TOTAL_ROLLOUTS.incrementAndGet();
-        final Random savedRandom = MyRandom.getRandom();
-        try {
-            // MyRandom is global state; this is safe because the game thread is waiting for this AI decision.
-            MyRandom.setRandom(new Random(seed));
+        final Sample sample = prepare(player, cand, seed, mode);
+        return sample == null ? null : play(sample, cand, cfg, playoutPlays, mode);
+    }
 
+    /** A copy of the game with the candidate already cast in it. From here on nothing touches the real game any more. */
+    private static final class Sample {
+        final GameSimulator sim;
+        final Random random;
+        /** How many spells were on the stack before the candidate. */
+        final int below;
+        final boolean applied;
+
+        Sample(final GameSimulator sim, final Random random, final int below, final boolean applied) {
+            this.sim = sim;
+            this.random = random;
+            this.below = below;
+            this.applied = applied;
+        }
+    }
+
+    /**
+     * The first part of a rollout: copy the game, deal the hidden cards, cast the candidate. This reads the real game (and
+     * fills its caches), so it only ever runs on the thread that is making the decision.
+     */
+    private static Sample prepare(final Player player, final Candidate cand, final long seed, final Mode mode) {
+        TOTAL_ROLLOUTS.incrementAndGet();
+        final Random random = new Random(seed);
+        return guarded(random, () -> {
             final GameSimulator sim = GameSimulator.forRollout(player.getGame(), player, mode == Mode.RESPOND || mode == Mode.BLOCKED);
             final Game simGame = sim.getSimulatedGameState();
-            final Player simAi = sim.getSimulatedAiPlayer();
             simGame.AI_TIMEOUT = Math.min(simGame.AI_TIMEOUT, ROLLOUT_AI_TIMEOUT_SECONDS);
             HiddenInfoShuffler.shuffle(simGame, sim.getGameCopier(), player, new Random(seed ^ HIDDEN_INFO_SALT));
+            final int below = simGame.getStack().size();
+            final boolean applied = mode == Mode.ATTACK || cand.isHold() || sim.applySpellAbility(cand.sa, false);
+            return new Sample(sim, random, below, applied);
+        });
+    }
 
-            final Long value;
+    /** The second part: play on from there and score the position. Only touches the copy, so any thread may do it. */
+    private static Long play(final Sample sample, final Candidate cand, final Config cfg, final int playoutPlays, final Mode mode) {
+        if (!sample.applied) {
+            LAST_ROLLOUT_PROBLEM.set("apply");
+            return null;
+        }
+        final GameSimulator sim = sample.sim;
+        final Game simGame = sim.getSimulatedGameState();
+        final Player simAi = sim.getSimulatedAiPlayer();
+        return guarded(sample.random, () -> {
             switch (mode) {
                 case RESPOND:
-                    value = rolloutRespond(sim, simGame, simAi, cand, cfg, playoutPlays);
-                    break;
+                    return rolloutRespond(sample, simGame, simAi, cand, cfg, playoutPlays);
                 case END_STEP:
-                    value = rolloutEndStep(sim, simGame, simAi, cand, cfg, playoutPlays);
-                    break;
+                    return rolloutEndStep(simGame, simAi, cand, cfg, playoutPlays);
                 case ATTACK:
-                    value = rolloutAttack(sim, simGame, simAi, cand, cfg, playoutPlays);
-                    break;
+                    return rolloutAttack(sim, simGame, simAi, cand, cfg, playoutPlays);
                 case BLOCKED:
-                    value = rolloutBlocked(sim, simGame, simAi, cand, cfg, playoutPlays);
-                    break;
+                    return rolloutBlocked(sample, simGame, simAi, cand, cfg, playoutPlays);
                 default:
-                    value = rolloutMain(sim, simGame, simAi, cand, cfg, playoutPlays);
-                    break;
+                    return rolloutMain(simGame, simAi, cand, cfg, playoutPlays);
             }
-            return value;
+        });
+    }
+
+    /** Runs a part of a rollout with its own random numbers; null when it failed or ran out of time. */
+    private static <T> T guarded(final Random random, final java.util.function.Supplier<T> part) {
+        final Random savedRandom = MyRandom.getRandom();
+        try {
+            // the random source belongs to the thread, which does nothing else meanwhile
+            MyRandom.setRandom(random);
+            return part.get();
         } catch (final AITimeoutTracker.Expired e) {
             throw e;
         } catch (final RolloutTooSlow e) {
-            lastRolloutProblem = "slow";
+            LAST_ROLLOUT_PROBLEM.set("slow");
             return null;
         } catch (final RuntimeException e) {
             reportFailure(e);
-            lastRolloutProblem = "error";
+            LAST_ROLLOUT_PROBLEM.set("error");
             return null;
         } catch (final StackOverflowError | OutOfMemoryError e) {
             // A runaway copy must not kill the real game either (Android has small heaps).
             reportFailure(new RuntimeException(e));
-            lastRolloutProblem = "error";
+            LAST_ROLLOUT_PROBLEM.set("error");
             return null;
         } finally {
             MyRandom.setRandom(savedRandom);
         }
     }
 
-    private static Long rolloutMain(final GameSimulator sim, final Game simGame, final Player simAi, final Candidate cand,
+    private static Long rolloutMain(final Game simGame, final Player simAi, final Candidate cand,
                                     final Config cfg, final int playoutPlays) {
         if (!cand.isHold()) {
-            if (!sim.applySpellAbility(cand.sa, false)) {
-                lastRolloutProblem = "apply";
-                return null;
-            }
             resolveWithResponses(simGame, simAi, cfg, 0);
             playOut(simGame, simAi, playoutPlays, cfg);
         }
@@ -1976,7 +2223,7 @@ public final class FlatMonteCarloPicker {
     public static Result chooseAttack(final Player player, final forge.game.combat.Combat combat, final Config cfg) {
         final long start = System.nanoTime();
         try {
-            final List<Candidate> cands = buildAttackCandidates(player, combat);
+            final List<Candidate> cands = buildAttackCandidates(player, combat, cfg.table != null && TableView.isMultiplayer(player));
             if (cands.size() < 2) {
                 return Result.keepHeuristic(null, "single-candidate");
             }
@@ -1987,11 +2234,11 @@ public final class FlatMonteCarloPicker {
             reportFailure(e);
             return new Result(null, false, false, 0, 0, System.nanoTime() - start, "error");
         } finally {
-            rolloutDeadlineNanos = Long.MAX_VALUE;
+            ROLLOUT_DEADLINE.remove();
         }
     }
 
-    private static List<Candidate> buildAttackCandidates(final Player player, final forge.game.combat.Combat combat) {
+    private static List<Candidate> buildAttackCandidates(final Player player, final forge.game.combat.Combat combat, final boolean table) {
         final Map<Card, GameEntity> heuristic = new LinkedHashMap<>();
         final Map<GameEntity, Integer> perDefender = new HashMap<>();
         for (final Card c : combat.getAttackers()) {
@@ -2036,6 +2283,9 @@ public final class FlatMonteCarloPicker {
             everything.putIfAbsent(c, main);
         }
         addAttackCandidate(cands, seen, everything);
+        if (table) {
+            addOtherDefenders(player, cands, seen, heuristic, main);
+        }
         // one attacker fewer: the weakest ones first (they are the likeliest to have been sent in for nothing)
         final List<Card> attacking = new ArrayList<>(heuristic.keySet());
         attacking.sort((a, b) -> Integer.compare(ComputerUtilCard.evaluateCreature(a), ComputerUtilCard.evaluateCreature(b)));
@@ -2059,10 +2309,46 @@ public final class FlatMonteCarloPicker {
                 added++;
             }
         }
-        while (cands.size() > MAX_ATTACK_CANDIDATES) {
+        while (cands.size() > (table ? MAX_TABLE_ATTACK_CANDIDATES : MAX_ATTACK_CANDIDATES)) {
             cands.remove(cands.size() - 1);
         }
         return cands;
+    }
+
+    private static final int MAX_TABLE_ATTACK_CANDIDATES = 8;
+
+    /** At a table: the same attack sent at each of the other opponents, and everything at the one closest to dying. */
+    private static void addOtherDefenders(final Player player, final List<Candidate> cands, final Set<String> seen,
+                                          final Map<Card, GameEntity> heuristic, final GameEntity main) {
+        Player lowest = null;
+        for (final Player opp : player.getOpponents()) {
+            if (lowest == null || opp.getLife() < lowest.getLife()) {
+                lowest = opp;
+            }
+            if (opp == main) {
+                continue;
+            }
+            final Map<Card, GameEntity> redirected = new LinkedHashMap<>();
+            for (final Card c : heuristic.keySet()) {
+                if (forge.game.combat.CombatUtil.canAttack(c, opp) && !AiAttackController.isDamageProtected(opp, c)) {
+                    redirected.put(c, opp);
+                }
+            }
+            if (!redirected.isEmpty()) {
+                addAttackCandidate(cands, seen, redirected);
+            }
+        }
+        if (lowest != null && lowest != main) {
+            final Map<Card, GameEntity> allIn = new LinkedHashMap<>();
+            for (final Card c : player.getCreaturesInPlay()) {
+                if (forge.game.combat.CombatUtil.canAttack(c, lowest) && !AiAttackController.isDamageProtected(lowest, c)) {
+                    allIn.put(c, lowest);
+                }
+            }
+            if (!allIn.isEmpty()) {
+                addAttackCandidate(cands, seen, allIn);
+            }
+        }
     }
 
     private static void addAttackCandidate(final List<Candidate> cands, final Set<String> seen, final Map<Card, GameEntity> set) {
@@ -2083,7 +2369,7 @@ public final class FlatMonteCarloPicker {
         final forge.game.combat.Combat simCombat = ph.getCombat();
         if (simCombat == null || !ph.is(PhaseType.COMBAT_DECLARE_ATTACKERS)
                 || !(simAi.getController() instanceof PlayerControllerAi)) {
-            lastRolloutProblem = "no-combat";
+            LAST_ROLLOUT_PROBLEM.set("no-combat");
             return null;
         }
         final Map<Card, GameEntity> mapped = new LinkedHashMap<>();
@@ -2091,7 +2377,7 @@ public final class FlatMonteCarloPicker {
             final Card c = sim.getGameCopier().find(e.getKey());
             final GameEntity d = sim.getGameCopier().find(e.getValue());
             if (c == null || d == null) {
-                lastRolloutProblem = "attack-map";
+                LAST_ROLLOUT_PROBLEM.set("attack-map");
                 return null;
             }
             mapped.put(c, d);
@@ -2105,7 +2391,13 @@ public final class FlatMonteCarloPicker {
                 playOut(simGame, simAi, playoutPlays, cfg);
             }
         }
-        return valueAtSecondMain(simGame, simAi, cand, cfg, true);
+        final Long own = valueAtSecondMain(simGame, simAi, cand, cfg, true);
+        if (cfg.table == null || cfg.opponentLookaheadPercent <= 0 || own == null || own == WIN_VALUE || own == LOSS_VALUE
+                || !TableView.isMultiplayer(simAi)) {
+            return own;
+        }
+        // with several opponents the attackers that are tapped now are missing on every one of their turns
+        return withOpponentTurn(simGame, simAi, cand, cfg, playoutPlays, own);
     }
 
     /** What winning during the opponent's turn adds, relative to how the line looked before. */
@@ -2128,6 +2420,9 @@ public final class FlatMonteCarloPicker {
         final Player simOpp = simAi.getWeakestOpponent();
         if (simOpp == null || simGame.isGameOver()) {
             return own;
+        }
+        if (cfg.table != null && TableView.isMultiplayer(simAi)) {
+            return withTableTurns(simGame, simAi, cand, cfg, playoutPlays, own);
         }
         final PhaseHandler ph = simGame.getPhaseHandler();
         if (!ph.devAdvanceThroughTurnEnd(PhaseType.MAIN1, () -> GameSimulator.resolveStack(simGame, simOpp))
@@ -2160,6 +2455,59 @@ public final class FlatMonteCarloPicker {
         }
         final long blended = own + (later - own) * cfg.opponentLookaheadPercent / 100;
         return Math.max(LOSS_VALUE + 1, Math.min(WIN_VALUE - 1, blended));
+    }
+
+    /** Plays an opponent may make per main phase while the table's turns are played out: enough to see what matters. */
+    private static final int TABLE_TURN_PLAYS = 4;
+
+    /**
+     * {@link #withOpponentTurn} for a table: the players who come before the AI's next turn take theirs in order,
+     * whoever they are (they may well attack each other), up to {@link Config#tableTurns} of them.
+     */
+    private static Long withTableTurns(final Game simGame, final Player simAi, final Candidate cand, final Config cfg,
+                                       final int playoutPlays, final long own) {
+        final PhaseHandler ph = simGame.getPhaseHandler();
+        final int plays = Math.min(TABLE_TURN_PLAYS, playoutPlays);
+        boolean played = false;
+        for (int t = 0; t < Math.max(1, cfg.tableTurns) && !simGame.isGameOver() && simAi.isInGame(); t++) {
+            checkRolloutDeadline();
+            if (!ph.devAdvanceThroughTurnEnd(PhaseType.MAIN1, () -> GameSimulator.resolveStack(simGame, stackPlayer(simGame, simAi)))
+                    && !simGame.isGameOver() && simAi.isInGame()) {
+                break; // cannot be simulated any further: score what there is
+            }
+            final Player active = ph.getPlayerTurn();
+            if (simGame.isGameOver() || !simAi.isInGame() || active == simAi || !active.isInGame()) {
+                break;
+            }
+            played = true;
+            playOut(simGame, active, plays);
+            if (!simGame.isGameOver() && simAi.isInGame() && active.isInGame() && ph.getPhase().isBefore(PhaseType.MAIN2)) {
+                ph.devAdvanceToPhase(PhaseType.MAIN2, () -> GameSimulator.resolveStack(simGame, stackPlayer(simGame, simAi)));
+                if (!simGame.isGameOver() && simAi.isInGame() && active.isInGame()) {
+                    playOut(simGame, active, plays);
+                }
+            }
+        }
+        final long later;
+        if (simGame.isGameOver() || !simAi.isInGame()) {
+            if (!simAi.hasWon()) {
+                return deathOnOpponentTurn(own);
+            }
+            later = own + LOOKAHEAD_WIN_BONUS;
+        } else if (!played) {
+            return own;
+        } else {
+            final Long v = valueAtSecondMain(simGame, simAi, cand, cfg, false);
+            later = v == null ? own : v;
+        }
+        final long blended = own + (later - own) * cfg.opponentLookaheadPercent / 100;
+        return Math.max(LOSS_VALUE + 1, Math.min(WIN_VALUE - 1, blended));
+    }
+
+    /** Whoever answers for the opponents while the stack resolves: someone who is still in the game. */
+    private static Player stackPlayer(final Game simGame, final Player simAi) {
+        final Player opp = simAi.getWeakestOpponent();
+        return opp != null ? opp : simGame.getPlayers().getFirst();
     }
 
     /** The value of a sample in which the AI is dead by the end of the opponent's turn. */
@@ -2204,18 +2552,13 @@ public final class FlatMonteCarloPicker {
      * counterspell found by a cantrip) among them; without, the AI may follow up before the rest resolves. Then the
      * turn is played on to its end step.
      */
-    private static Long rolloutRespond(final GameSimulator sim, final Game simGame, final Player simAi,
+    private static Long rolloutRespond(final Sample sample, final Game simGame, final Player simAi,
                                        final Candidate cand, final Config cfg, final int playoutPlays) {
         final Player simOpp = simAi.getWeakestOpponent();
         if (cand.isHold()) {
             resolveAfterPass(simGame, simAi, cfg);
         } else {
-            final int below = simGame.getStack().size();
-            if (!sim.applySpellAbility(cand.sa, false)) {
-                lastRolloutProblem = "apply";
-                return null;
-            }
-            resolveWithResponses(simGame, simAi, cfg, below);
+            resolveWithResponses(simGame, simAi, cfg, sample.below);
             playOutResponding(simGame, simAi, cfg, Math.min(RESPONSE_FOLLOW_UPS, playoutPlays));
         }
         // Mana and instants still open for the rest of the turn are worth something, but the turn is nearly over.
@@ -2237,16 +2580,11 @@ public final class FlatMonteCarloPicker {
      * Passing is the usual line, and the trick has to be better than that, so the AI keeps its mana and its surprise unless
      * the damage and the blocked creature it saves or kills are worth more.
      */
-    private static Long rolloutBlocked(final GameSimulator sim, final Game simGame, final Player simAi,
+    private static Long rolloutBlocked(final Sample sample, final Game simGame, final Player simAi,
                                        final Candidate cand, final Config cfg, final int playoutPlays) {
         final Player simOpp = simAi.getWeakestOpponent();
         if (!cand.isHold()) {
-            final int below = simGame.getStack().size();
-            if (!sim.applySpellAbility(cand.sa, false)) {
-                lastRolloutProblem = "apply";
-                return null;
-            }
-            resolveWithResponses(simGame, simAi, cfg, below);
+            resolveWithResponses(simGame, simAi, cfg, sample.below);
         }
         final PhaseHandler ph = simGame.getPhaseHandler();
         if (!simGame.isGameOver()) {
@@ -3103,21 +3441,17 @@ public final class FlatMonteCarloPicker {
      * the opponent's turn worth more than the same mana wasted, while a play that taps mana the AI needed on its own
      * turn shows up as a worse turn.
      */
-    private static Long rolloutEndStep(final GameSimulator sim, final Game simGame, final Player simAi,
+    private static Long rolloutEndStep(final Game simGame, final Player simAi,
                                        final Candidate cand, final Config cfg, final int playoutPlays) {
         final Player simOpp = simAi.getWeakestOpponent();
         if (!cand.isHold()) {
-            if (!sim.applySpellAbility(cand.sa, false)) {
-                lastRolloutProblem = "apply";
-                return null;
-            }
             resolveWithResponses(simGame, simAi, cfg, 0);
         }
         final PhaseHandler ph = simGame.getPhaseHandler();
         if (!simGame.isGameOver()
                 && !ph.devAdvanceThroughTurnEnd(PhaseType.MAIN1, () -> GameSimulator.resolveStack(simGame, simOpp))
                 && !simGame.isGameOver()) {
-            lastRolloutProblem = "advance";
+            LAST_ROLLOUT_PROBLEM.set("advance");
             return null;
         }
         if (!simGame.isGameOver() && ph.isPlayerTurn(simAi)) {
@@ -3634,10 +3968,12 @@ public final class FlatMonteCarloPicker {
             } else if (danger == 1) {
                 adj -= RISK_DANGER;
             }
-            final Player opp = simAi.getWeakestOpponent();
-            if (opp != null && ComputerUtil.predictNextCombatsRemainingLife(opp, false, false, 0, null,
-                    Collections.singletonList(simAi)) == Integer.MIN_VALUE) {
-                adj += PRESSURE_BONUS;
+            for (final Player opp : cfg.table != null ? simAi.getOpponents() : Collections.singletonList(simAi.getWeakestOpponent())) {
+                if (opp != null && ComputerUtil.predictNextCombatsRemainingLife(opp, false, false, 0, null,
+                        Collections.singletonList(simAi)) == Integer.MIN_VALUE) {
+                    adj += PRESSURE_BONUS;
+                    break;
+                }
             }
         } catch (final RuntimeException e) {
             return 0; // the prediction is a refinement only
