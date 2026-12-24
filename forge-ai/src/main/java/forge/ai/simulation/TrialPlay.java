@@ -589,7 +589,8 @@ public final class TrialPlay {
                 return whose != null && whose.isOpponentOf(part.getActivatingPlayer()) ? -150 : 150;
             }
             if (part.getApi() == ApiType.Dig && !part.usesTargeting()) {
-                return 50; // the best of several cards
+                // the best of several cards, or one to play this turn, which nobody does in the copy (Faldorn, Dread Wolf Herald)
+                return "Exile".equals(part.getParam("DestinationZone")) && mentions(sa, "MayPlay") ? CARD - 10 : 50;
             }
             draws |= part.getApi() == ApiType.Draw;
             if (draws && part.getApi() == ApiType.Discard) {
