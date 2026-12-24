@@ -175,6 +175,7 @@ public class GameCopier {
             // a commander whose owner left the game ceased to exist, but the damage it dealt is still recorded
             origPlayer.copyCommandersToSnapshot(newPlayer, c -> (Card) lenient.map(c));
             origPlayer.copyKnownTopCardToSnapshot(newPlayer, gameObjectMap::map);
+            origPlayer.copyTurnHistoryToSnapshot(newPlayer, e -> e instanceof Card ? (GameEntity) lenient.map((Card) e) : playerMap.get(e));
             origPlayer.copyEffectCardsToSnapshot(newPlayer, gameObjectMap::map);
             ((PlayerZoneBattlefield) newPlayer.getZone(ZoneType.Battlefield)).setTriggers(true);
         }

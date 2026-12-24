@@ -191,6 +191,8 @@ public enum AiProps {
     /** Plan the next land drops against the colours and costs of the hand and the commander (see LandPlanner). */
     LAND_PLANNER("true"),
     FLAT_MC_REACTIVE("true"),
+    /** Try a play on a copy of the game before making it, and do without the ones that would do nothing. */
+    PREVIEW_PLAYS("true"),
     /** Samples played at the same time: 0 = as many as the device can take, 1 = one after the other. */
     FLAT_MC_THREADS("0"),
     // Games with several opponents (Commander pods); none of these does anything in a duel. See simulation.TableView.

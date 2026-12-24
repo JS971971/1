@@ -2839,6 +2839,66 @@ public class Player extends GameEntity implements Comparable<Player> {
         return knownTopCard != null && !library.isEmpty() && library.get(0) == knownTopCard;
     }
 
+    /**
+     * For a copy of the game (AI simulation): what this player already did this turn and last turn. Cards ask for it all the
+     * time ("if you attacked this turn", "can't draw more than one card each turn"), and without it they behave differently
+     * in the copy.
+     *
+     * @param map finds the copy of a card or player, null for one that is not part of the copied game
+     */
+    public void copyTurnHistoryToSnapshot(final Player copy, final java.util.function.Function<GameEntity, GameEntity> map) {
+        copy.numDrawnThisTurn = numDrawnThisTurn;
+        copy.numExtraDrawnThisTurn = numExtraDrawnThisTurn;
+        copy.numDrawnLastTurn = numDrawnLastTurn;
+        copy.numDrawnThisDrawStep = numDrawnThisDrawStep;
+        copy.numCardsInHandStartedThisTurnWith = numCardsInHandStartedThisTurnWith;
+        copy.lifeGainedTimesThisTurn = lifeGainedTimesThisTurn;
+        copy.lifeGainedByTeamThisTurn = lifeGainedByTeamThisTurn;
+        copy.numExploredThisTurn = numExploredThisTurn;
+        copy.numTokenCreatedThisTurn = numTokenCreatedThisTurn;
+        copy.numForetoldThisTurn = numForetoldThisTurn;
+        copy.landsPlayedMyLastTurn = landsPlayedMyLastTurn;
+        copy.spellsCastThisGame = spellsCastThisGame;
+        copy.investigatedThisTurn = investigatedThisTurn;
+        copy.scryThisTurn = scryThisTurn;
+        copy.surveilThisTurn = surveilThisTurn;
+        copy.numFlipsThisTurn = numFlipsThisTurn;
+        copy.numRollsThisTurn = numRollsThisTurn;
+        copy.diceRollsThisTurn = new ArrayList<>(diceRollsThisTurn);
+        copy.expentThisTurn = expentThisTurn;
+        copy.venturedThisTurn = venturedThisTurn;
+        copy.attractionsVisitedThisTurn = attractionsVisitedThisTurn;
+        copy.beenDealtCombatDamageSinceLastTurn = beenDealtCombatDamageSinceLastTurn;
+        copy.tappedLandForManaThisTurn = tappedLandForManaThisTurn;
+        copy.elementalBendThisTurn = EnumSet.copyOf(elementalBendThisTurn);
+        copy.discardedThisTurn = mapped(discardedThisTurn, map);
+        copy.sacrificedThisTurn = mapped(sacrificedThisTurn, map);
+        copy.playedLandsThisTurn = mapped(playedLandsThisTurn, map);
+        copy.attackedPlayersLastTurn = new ArrayList<>();
+        for (final Player p : attackedPlayersLastTurn) {
+            if (map.apply(p) instanceof Player other) {
+                copy.attackedPlayersLastTurn.add(other);
+            }
+        }
+        copy.attackedThisTurn = new HashMap<>();
+        for (final Map.Entry<GameEntity, List<Card>> e : attackedThisTurn.entrySet()) {
+            final GameEntity defender = map.apply(e.getKey());
+            if (defender != null) {
+                copy.attackedThisTurn.put(defender, mapped(e.getValue(), map));
+            }
+        }
+    }
+
+    private static List<Card> mapped(final List<Card> cards, final java.util.function.Function<GameEntity, GameEntity> map) {
+        final List<Card> out = new ArrayList<>();
+        for (final Card c : cards) {
+            if (map.apply(c) instanceof Card other) {
+                out.add(other);
+            }
+        }
+        return out;
+    }
+
     public void copyKnownTopCardToSnapshot(Player toPlayer, Function<Card, Card> mapper) {
         toPlayer.knownTopCard = isKnownTopCardStillOnTop() ? mapper.apply(knownTopCard) : null;
     }

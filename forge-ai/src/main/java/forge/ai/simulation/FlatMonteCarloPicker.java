@@ -1,5 +1,6 @@
 package forge.ai.simulation;
 
+import forge.ai.Keystone;
 import forge.ai.*;
 import forge.ai.simulation.GameStateEvaluator.Score;
 import forge.game.Game;
@@ -1941,7 +1942,8 @@ public final class FlatMonteCarloPicker {
             final boolean opposing = c.getController() != null && c.getController().isOpponentOf(player);
             return ComputerUtilCard.evaluateCreature(c) + danger + (opposing ? ComputerUtilCard.removalEffectBonus(c) : 0);
         }
-        return 150 + c.getCMC() * 10 + (c.isPlaneswalker() ? 100 : 0) + danger;
+        return 150 + c.getCMC() * 10 + (c.isPlaneswalker() ? 100 : 0) + danger
+                + (c.getController() != null && c.getController().isOpponentOf(player) ? Keystone.bonus(c) : 0);
     }
 
     /**

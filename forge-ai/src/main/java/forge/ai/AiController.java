@@ -1775,7 +1775,7 @@ public class AiController {
      * attacks along with the creatures already attacking in {@code attack}.
      */
     boolean safeAgainstEveryBlock(final Card attacker, final GameEntity defender, final Combat attack) {
-        if (AiAttackController.isLostByAttacking(attacker)) {
+        if (AiAttackController.isLostByAttacking(attacker) || AttackPreview.refuses(player, attacker, defender)) {
             return false;
         }
         final Player defendingPlayer;
@@ -2480,7 +2480,97 @@ public class AiController {
         return null;
     }
 
+    private final AttackPreview.Cache attackPreviews = new AttackPreview.Cache();
+
+    public AttackPreview.Cache getAttackPreviews() {
+        return attackPreviews;
+    }
+
+    /** Plays that turned out to do nothing on a copy of the game, and the position that was found out in. */
+    private final Set<String> pointlessPlays = new HashSet<>();
+    private long pointlessPlaysAt = -1;
+    /** The last choice came from the card logic or the rollouts, not from a combo plan that knows why it plays what it plays. */
+    private boolean ordinaryChoice;
+    private static final int MAX_PREVIEWS = 6;
+
+    /**
+     * The AI's choice, tried out before it is made (see {@link PlayPreview}): a play that would do nothing is left out and
+     * the AI chooses again.
+     */
     private SpellAbility getSpellAbilityToPlay() {
+        final boolean preview = simMode == null && !game.isSimulationCopy() && getBoolProperty(AiProps.PREVIEW_PLAYS);
+        if (preview && pointlessPlaysAt != game.getTimestamp()) {
+            pointlessPlays.clear();
+            pointlessPlaysAt = game.getTimestamp();
+        }
+        for (int i = 0; ; i++) {
+            ordinaryChoice = false;
+            final SpellAbility sa = pickSpellAbilityToPlay();
+            if (sa == null) {
+                return playNobodyHasRulesFor();
+            }
+            if (!preview || !ordinaryChoice || i >= MAX_PREVIEWS) {
+                return sa;
+            }
+            String problem = PlayPreview.problem(player, sa);
+            if (problem == null && getTrials().isBlunder(sa)) {
+                problem = "worse-off";
+            }
+            if (problem == null) {
+                return sa;
+            }
+            VetoLog.refused(player, sa, problem, "preview");
+            pointlessPlays.add(castKey(sa));
+        }
+    }
+
+    /** Tries out cards the AI has no rules for (see {@link TrialPlay}); null while none has been needed in this game. */
+    private TrialPlay trials;
+
+    private TrialPlay getTrials() {
+        if (trials == null) {
+            trials = new TrialPlay(this, player);
+        }
+        return trials;
+    }
+
+    /** Never on a copy of the game: a trial plays whole turns ahead, and the players in it must not do the same. */
+    private boolean triesCards() {
+        return simMode == null && !game.isSimulationCopy() && getBoolProperty(AiProps.PREVIEW_PLAYS);
+    }
+
+    /** Time a decision may spend on trying cards out. */
+    public long trialBudgetNanos() {
+        final FlatMonteCarloPicker.Config cfg = flatMonteCarloConfig();
+        return cfg == null ? TimeUnit.MILLISECONDS.toNanos(400) : cfg.budgetNanos;
+    }
+
+    /** A card marked AI:RemoveDeck:All that no plan of the deck speaks for: it is played when a trial says it is any good. */
+    private boolean needsTrial(final SpellAbility sa) {
+        return triesCards() && sa.getHostCard() != null && ComputerUtilCard.isCardRemAIDeck(sa.getHostCard())
+                && (!flatMonteCarloActive() || isFlatMcOnlyPlay(sa));
+    }
+
+    /** With nothing else to do: a card or ability the card logic cannot judge, if trying it out shows that it helps. */
+    private SpellAbility playNobodyHasRulesFor() {
+        if (!triesCards()) {
+            return null;
+        }
+        final List<SpellAbility> options = new ArrayList<>();
+        for (final SpellAbility sa : ComputerUtilAbility.getSpellAbilities(ComputerUtilAbility.getAvailableCards(game, player), player)) {
+            if (TrialPlay.isNeeded(sa) && !deckPlan(player).combos.isKeyCard(sa.getHostCard())) {
+                options.add(sa);
+            }
+        }
+        if (options.isEmpty()) {
+            return null;
+        }
+        final List<SpellAbility> all = ComputerUtilAbility.getOriginalAndAltCostAbilities(options, player);
+        all.removeIf(sa -> isFailedCast(sa) || pointlessPlays.contains(castKey(sa)));
+        return getTrials().best(all);
+    }
+
+    private SpellAbility pickSpellAbilityToPlay() {
         if (skipped != null) {
             //FIXME: this is for failed SA to skip temporarily, don't know why AI computation for mana fails, maybe due to auto mana compute?
             for (SpellAbility sa : skipped) {
@@ -2576,6 +2666,9 @@ public class AiController {
             // that memory, and choosing it again would end the decision (the play is refused) with the other plays never looked at
             saList.removeIf(this::isFailedCast);
         }
+        if (!pointlessPlays.isEmpty()) {
+            saList.removeIf(sa -> pointlessPlays.contains(castKey(sa)));
+        }
 
         final SpellAbility hexmage = sureHexmageImpending(saList);
         if (hexmage != null) {
@@ -2611,7 +2704,7 @@ public class AiController {
                 return true;
             }
             final Card h = spellAbility.getHostCard();
-            return h != null && ((ComputerUtilCard.isCardRemAIDeck(h) && !flatMc
+            return h != null && ((ComputerUtilCard.isCardRemAIDeck(h) && !flatMc && !triesCards()
                     && !("Scapeshift".equals(h.getName()) && RampPlan.valakutAccessible(player) && RampPlan.scapeshiftLethal(player)))
                     || ("Scapeshift".equals(h.getName()) && RampPlan.scapeshiftMustWait(player))
                     || (ComboAssembly.deadOnArrival(player, spellAbility) && vetoed(spellAbility, "dead-on-arrival"))
@@ -2787,6 +2880,7 @@ public class AiController {
             return null; // not planning to copy the spell and not marked as something the AI would respond to
         }
 
+        ordinaryChoice = !pointlessPlays.contains(chosenSa == null ? null : castKey(chosenSa));
         return chosenSa;
     }
 
@@ -3636,6 +3730,16 @@ public class AiController {
                     // PhaseHandler ph = game.getPhaseHandler();
                     // System.out.printf("Ai thinks '%s' of %s -> %s @ %s %s >>> \n", opinion, sa.getHostCard(), sa, Lang.getInstance().getPossesive(ph.getPlayerTurn().getName()), ph.getPhase());
 
+                    if (opinion == AiPlayDecision.WillPlay && needsTrial(sa)) {
+                        // the card logic has a play in mind, but the card is one it is known to misjudge: see what comes of it
+                        if (getTrials().confirms(sa)) {
+                            approvedPlays.add(sa);
+                            if (approvedPlays.size() >= maxResults) {
+                                break;
+                            }
+                        }
+                        continue;
+                    }
                     if (isFlatMcOnlyPlay(sa)) {
                         // never approved by the heuristics: only a play for the rollouts to weigh, and only with discovery
                         if (extrasOut != null && isLegalDiscovery(sa, opinion)) {

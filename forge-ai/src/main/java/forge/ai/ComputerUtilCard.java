@@ -659,7 +659,7 @@ public class ComputerUtilCard {
      * ability on creatures of every player, one on the controller's creatures, a trigger on other creatures dying (#4129, #4171).
      */
     public static int removalEffectBonus(final Card c) {
-        int bonus = 0;
+        int bonus = Keystone.bonus(c);
         for (final StaticAbility st : c.getStaticAbilities()) {
             final String valid = st.getParamOrDefault("ValidCard", st.getParamOrDefault("Affected", ""));
             if (!valid.startsWith("Creature") || valid.contains("Self")) {
@@ -720,6 +720,7 @@ public class ComputerUtilCard {
             if (c.isPlaneswalker()) {
                 value += c.getCounters(CounterEnumType.LOYALTY) * 10;
             }
+            value += Keystone.bonus(c);
             final int locked = creaturesLockedFromAttacking(ai, c);
             if (locked > 0) {
                 value += Math.min(ATTACK_LOCK_CAP, ATTACK_LOCK_BASE + ATTACK_LOCK_PER_CREATURE * locked);

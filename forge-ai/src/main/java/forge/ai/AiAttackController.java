@@ -21,6 +21,7 @@ import com.google.common.collect.Iterables;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import forge.ai.ability.ChangeZoneAi;
+import forge.ai.simulation.AttackPreview;
 import forge.ai.simulation.ExtraCombatPlan;
 import forge.ai.simulation.LegalityGuard;
 import org.apache.commons.lang3.StringUtils;
@@ -502,6 +503,9 @@ public class AiAttackController {
                 if (opp.cantLoseForZeroOrLessLife()) {
                     score -= 50;
                 }
+                if (AttackPreview.isPointless(ai, opp)) {
+                    score -= 1000; // nothing gets through at the moment, whatever their board or life total
+                }
             }
             threatScores.put(opp, score);
         }
@@ -566,6 +570,10 @@ public class AiAttackController {
      */
     public final boolean isEffectiveAttacker(final Player ai, final Card attacker, final Combat combat, final GameEntity defender) {
         AITimeoutTracker.check();
+        if (defender instanceof Card && ((Card) defender).isPlaneswalker() && !AttackPreview.isWorthwhilePlaneswalker((Card) defender)
+                || AttackPreview.refuses(ai, attacker, defender)) {
+            return false; // what is in play makes this attack achieve nothing, or costs the attacker for next to nothing
+        }
         // if the attacker will die when attacking don't attack
         if (attacker.getNetToughness() + ComputerUtilCombat.predictToughnessBonusOfAttacker(attacker, null, combat, true) <= 0) {
             return false;
@@ -1273,7 +1281,7 @@ public class AiAttackController {
 
         // 2. attack the chosen opponent's planeswalkers (unless Sanctum Lurker keeps them alive)
         List<Card> pwDefending = c.getDefendingPlaneswalkers().filter(pw -> defendingOpponent.sharesTeamWith(pw.getController())
-                && pw.getCounters(CounterEnumType.LOYALTY) > 0);
+                && AttackPreview.isWorthwhilePlaneswalker(pw) && !AttackPreview.isPointless(ai, pw));
         if (!pwDefending.isEmpty()) {
             final Card pwNearUlti = ComputerUtilCard.getBestPlaneswalkerToDamage(pwDefending);
             return pwNearUlti != null ? pwNearUlti : ComputerUtilCard.getBestPlaneswalkerAI(pwDefending);
@@ -1847,9 +1855,9 @@ public class AiAttackController {
                 System.out.println("attackersLeft = " + left);
 
             FCollection<GameEntity> possibleDefenders = new FCollection<>(defendingOpponent);
-            // a planeswalker with no loyalty left that stays in play (Sanctum Lurker) is a waste of an attack
+            // a planeswalker that stays in play without loyalty (Sanctum Lurker) is a waste of an attack
             possibleDefenders.addAll(CardLists.filter(defendingOpponent.getPlaneswalkersInPlay(),
-                    pw -> pw.getCounters(CounterEnumType.LOYALTY) > 0));
+                    AttackPreview::isWorthwhilePlaneswalker));
 
             while (!left.isEmpty()) {
                 AITimeoutTracker.check();
