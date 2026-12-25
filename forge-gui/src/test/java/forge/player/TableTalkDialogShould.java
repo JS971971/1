@@ -119,7 +119,7 @@ public class TableTalkDialogShould {
         assertThat(questions).hasSize(2);
         assertThat(questions.get(0)).startsWith("Augusta: Neutral");
         assertThat(messages).hasSize(1);
-        assertThat(messages.get(0)).startsWith("Augusta: \"");
+        assertThat(messages.get(0)).startsWith("Augusta: Human: \"").contains("\nAugusta: \""); // what I said, and the answer
     }
 
     @Test
