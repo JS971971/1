@@ -238,6 +238,72 @@ public class TablePoliticsTest extends AITest {
         AssertJUnit.assertFalse(TableMemory.isPoliticsOn());
     }
 
+    /** A threat with an army behind it works on somebody who would otherwise have come. */
+    @Test(timeOut = LONG)
+    public void aThreatNeedsAnArmy() {
+        int impressed = 0;
+        int laughed = 0;
+        for (int i = 0; i < 30; i++) {
+            setUp("Mirelle", false);
+            addCards("Craw Wurm", 3, a);
+            if (String.join(" ", TablePolitics.of(game).react(a, ai, TablePolitics.Reaction.THREATEN)).contains("think twice")) {
+                impressed++;
+            }
+            setUp("Mirelle", false);
+            for (final Card giant : new ArrayList<>(a.getCreaturesInPlay())) {
+                a.getZone(ZoneType.Battlefield).remove(giant);
+            }
+            if (String.join(" ", TablePolitics.of(game).react(a, ai, TablePolitics.Reaction.THREATEN)).contains("isn't impressed")) {
+                laughed++;
+            }
+        }
+        AssertJUnit.assertTrue("impressed " + impressed, impressed >= 27);
+        AssertJUnit.assertTrue("laughed " + laughed, laughed >= 27);
+    }
+
+    @Test(timeOut = LONG)
+    public void aTauntDrawsTheAttack() {
+        setUp("Celthric", false);
+        AssertJUnit.assertFalse(TablePolitics.of(game).react(b, ai, TablePolitics.Reaction.TAUNT).isEmpty());
+        AssertJUnit.assertTrue("one word a turn is enough", TablePolitics.of(game).react(b, ai, TablePolitics.Reaction.TAUNT).isEmpty());
+        playTheTurn();
+        AssertJUnit.assertTrue(b.getLife() < 20);
+        AssertJUnit.assertEquals(20, a.getLife());
+        AssertJUnit.assertEquals(20, c.getLife());
+    }
+
+    /** The others follow when there is something to it, and not when it is the leader who complains. */
+    @Test(timeOut = LONG)
+    public void theTableMakesUpItsOwnMind() {
+        int followed = 0;
+        int refused = 0;
+        for (int i = 0; i < 20; i++) {
+            setUp("Mirelle", false);
+            addCards("Serra Angel", 4, c);
+            final String heard = String.join(" ", TablePolitics.of(game).react(a, c, TablePolitics.Reaction.CALL_OUT));
+            followed += heard.contains("more likely to go after Cleo") ? 1 : 0;
+            setUp("Mirelle", false);
+            addCards("Serra Angel", 4, a);
+            final String complaint = String.join(" ", TablePolitics.of(game).react(a, c, TablePolitics.Reaction.CALL_OUT));
+            refused += complaint.contains("more likely to go after") ? 0 : 1;
+        }
+        AssertJUnit.assertTrue("followed " + followed, followed >= 18);
+        AssertJUnit.assertTrue("refused " + refused, refused >= 18);
+    }
+
+    /** Compliments wear off. */
+    @Test(timeOut = LONG)
+    public void flatteryIsSeenThrough() {
+        setUp("Augusta", false);
+        final TablePolitics table = TablePolitics.of(game);
+        String last = "";
+        for (int i = 0; i < 3; i++) {
+            last = String.join(" ", table.react(a, ai, TablePolitics.Reaction.PRAISE));
+            playTheTurn();
+        }
+        AssertJUnit.assertTrue(last, last.contains("sees through it"));
+    }
+
     /** Switched off, nobody remembers, promises or attacks for a reason of that kind. */
     @Test(timeOut = LONG)
     public void politicsCanBeSwitchedOff() {

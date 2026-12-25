@@ -4,7 +4,12 @@ import forge.ai.LobbyPlayerAi;
 import forge.ai.politics.TableSigns;
 import forge.game.GameLogEntryType;
 import forge.game.phase.PhaseType;
+import forge.game.card.Card;
+import forge.game.card.CardView;
+import forge.game.event.GameEventPlayerDamaged;
 import forge.game.player.Player;
+import forge.game.player.PlayerView;
+import forge.game.zone.ZoneType;
 import forge.gamemodes.match.TableTalk;
 import forge.gamemodes.match.TableTalkDialog;
 import forge.gamemodes.match.input.Input;
@@ -73,8 +78,27 @@ public class TableTalkDialogShould {
     @Test
     public void openTheWholeMenuWithoutATopic() {
         TableTalkDialog.show(me, null);
-        assertThat(questions).containsExactly("Table talk", "Ask whom for mercy?");
+        assertThat(questions).hasSize(3);
+        assertThat(questions.subList(0, 2)).containsExactly("Table talk", "Say something to whom?");
         assertThat(messages).hasSize(1);
+    }
+
+    /** The first answer on the list is a threat. */
+    @Test
+    public void answerWhatSomebodyDid() {
+        TableTalkDialog.show(me, TableTalk.MOODS); // the politics start here, or with the first turn
+        messages.clear();
+        final Player celthric = g.game.getPlayers().get(1);
+        final Card bear = g.card(celthric, "Bear", "Types:Creature Bear", "PT:9/9");
+        celthric.getZone(ZoneType.Battlefield).add(bear);
+        g.game.fireEvent(new GameEventPlayerDamaged(PlayerView.get(g.human), CardView.get(bear), 9, true, false));
+        assertThat(TableSigns.get(g.game.getId(), celthric.getId()).deed()).isEqualTo("hit you for 9");
+
+        TableTalkDialog.talkTo(me, celthric);
+        assertThat(questions).containsExactly("Celthric hit you for 9. What do you say?");
+        assertThat(messages).hasSize(1);
+        assertThat(messages.get(0)).contains("Human: \"Mess with me").contains("Celthric: \"");
+        assertThat(TableSigns.get(g.game.getId(), celthric.getId()).deed()).isEmpty();
     }
 
     @Test
@@ -92,7 +116,7 @@ public class TableTalkDialogShould {
         assertThat(TableTalkDialog.canTalkTo(me, augusta)).isTrue();
         assertThat(TableTalkDialog.canTalkTo(me, g.human)).isFalse();
         TableTalkDialog.talkTo(me, augusta);
-        assertThat(questions).hasSize(1);
+        assertThat(questions).hasSize(2);
         assertThat(questions.get(0)).startsWith("Augusta: Neutral");
         assertThat(messages).hasSize(1);
         assertThat(messages.get(0)).startsWith("Augusta: \"");

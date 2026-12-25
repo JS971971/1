@@ -105,6 +105,9 @@ public class VField implements IVDoc<CField> {
         if (sign != null) {
             final int size = Math.max(16, Math.min(32, lblAvatar.getWidth() / 3));
             MoodFace.paint((Graphics2D) g, sign, lblAvatar.getX() + lblAvatar.getWidth() - size - 2, lblAvatar.getY() + 2, size);
+            if (!sign.deed().isEmpty()) {
+                MoodFace.paintMark((Graphics2D) g, lblAvatar.getX() + 2, lblAvatar.getY() + 2, size);
+            }
         }
     }
 
@@ -521,7 +524,8 @@ public class VField implements IVDoc<CField> {
     private String getPlayerDetailsHtml() {
         final TableSigns.Sign sign = getSign();
         final String detailsHtml = sign == null ? player.getDetailsHtml()
-                : player.getDetailsHtml().replaceFirst("<hr/>", Matcher.quoteReplacement("<hr/>" + sign.text() + " Click to talk.<br/>"));
+                : player.getDetailsHtml().replaceFirst("<hr/>", Matcher.quoteReplacement("<hr/>" + (sign.deed().isEmpty() ? "" : "Just " + sign.deed() + ". ") + sign.text()
+                        + (sign.deed().isEmpty() ? " Click to talk.<br/>" : " Click to answer.<br/>")));
         final String commanderBracketLine = getCommanderBracketTooltipLine();
         if (commanderBracketLine == null) {
             return detailsHtml;

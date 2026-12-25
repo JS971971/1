@@ -2,6 +2,7 @@ package forge.gamemodes.match;
 
 /** What a person can do about the politics of a table: the entries of the menu, on the desktop and on the phone. */
 public enum TableTalk {
+    REACT("Say something to someone"),
     MERCY("Ask for mercy"),
     HELP("Ask for help against someone"),
     TRUCE("Offer a truce"),

@@ -16,7 +16,9 @@ final class Lines {
         MEET, REMATCH, LOST_TO_YOU, BEAT_YOU, YOU_KILLED_ME, I_KILLED_YOU, YOU_BROKE_YOUR_WORD, SAME_COMMANDER,
         ATTACK_GRUDGE, ATTACK_LEADER, ATTACK_AS_AGREED, I_BREAK_MY_WORD, YOU_BREAK_YOUR_WORD, HURT, MY_CARD, KNOCKOUT,
         YES_MERCY, YES_HELP, YES_TRUCE, NO, NO_LEADER, NO_GRUDGE, NO_LIAR, NO_HARMLESS, NO_FRIEND, NO_ENOUGH, SAME_ANSWER, TOO_LATE,
-        OFFER_TRUCE, THANKS, REFUSED
+        OFFER_TRUCE, THANKS, REFUSED,
+        THREAT_WORKS, THREAT_FAILS, BLUFF, MEANT_IT, GUILT_WORKS, GUILT_FAILS, GUILT_NO, FORGIVEN, CALLED_OUT, AGREE, TABLE_NO,
+        TAUNTED, PRAISED, FLATTERED
     }
 
     static final String PLAIN = "plain";
@@ -55,6 +57,20 @@ final class Lines {
                 OFFER_TRUCE: How about a truce, {you}? I leave you alone, you leave me alone, one turn each.
                 THANKS: Thanks, {you}. Deal.
                 REFUSED: Suit yourself, {you}.
+                THREAT_WORKS: Okay, okay. I'll look elsewhere. | Fair enough, {you}. I'd rather not find out.
+                THREAT_FAILS: With what army, {you}? | I'll take my chances.
+                BLUFF: So that threat was just talk, {you}. | You said you'd do something, {you}. Good to know.
+                MEANT_IT: Okay, {you}, you weren't kidding.
+                GUILT_WORKS: You're right, that wasn't fair. | Okay, now I feel bad.
+                GUILT_FAILS: It's a game, {you}. | Somebody had to take it.
+                GUILT_NO: You're forgetting {why}, {you}.
+                FORGIVEN: Thanks for being a good sport, {you}.
+                CALLED_OUT: Oh, come on, {you}. | Don't make this about me.
+                AGREE: {you}'s right. We should watch {them}. | Yeah, {them} is getting out of hand.
+                TABLE_NO: You're one to talk, {you}. | Leave me out of it, {you}.
+                TAUNTED: Keep talking, {you}. | You'll regret that, {you}.
+                PRAISED: Thanks, {you}! | That's kind, {you}.
+                FLATTERED: You've said that already, {you}. What do you want?
                 """);
         voice("proud", """
                 MEET: Celebrate now. I'll be collecting crowns later. | Whoever takes the lead, I'm coming for you.
@@ -88,6 +104,20 @@ final class Lines {
                 OFFER_TRUCE: {you}. A truce, one turn each. We both have bigger targets.
                 THANKS: Good. My word's good, {you}. Keep yours.
                 REFUSED: Then don't cry later, {you}.
+                THREAT_WORKS: Hm. You've got the board to back that up. Fine. | I respect that, {you}. Another time.
+                THREAT_FAILS: You threaten me, {you}? With that? | I eat threats for breakfast.
+                BLUFF: All that noise and nothing behind it, {you}. | I'm still standing, {you}. Where's that revenge?
+                MEANT_IT: So you do keep your word, {you}. Good. A real opponent.
+                GUILT_WORKS: There was no honor in that. You're right.
+                GUILT_FAILS: Tears won't save you, {you}. | Pity's for people who are losing. Oh.
+                GUILT_NO: Innocent? After {why}?
+                FORGIVEN: That's big of you, {you}. I won't forget it.
+                CALLED_OUT: Running to the others, {you}? Fight me yourself. | Let them come. All of you.
+                AGREE: For once I agree with {you}. {them} needs humbling. | {them} has it coming.
+                TABLE_NO: You want us to clean up your mess, {you}? | Look in a mirror, {you}.
+                TAUNTED: You'll choke on those words, {you}. | Say that again when I'm done with you.
+                PRAISED: Naturally. But thank you, {you}. | You have good taste, {you}.
+                FLATTERED: Enough flattery, {you}. I'm proud, not stupid.
                 """);
         voice("calm", """
                 MEET: No rush, everyone. Let's have a good one. | I'll be over here, minding my lands.
@@ -121,6 +151,20 @@ final class Lines {
                 OFFER_TRUCE: Would you like a quiet turn, {you}? I won't attack you if you don't attack me.
                 THANKS: Thank you, {you}. That's a relief.
                 REFUSED: That's a pity, {you}.
+                THREAT_WORKS: There's no need for that. I'll leave you be. | I hear you, {you}. Point taken.
+                THREAT_FAILS: I don't think you can afford to, {you}. | Let's both take a breath.
+                BLUFF: I waited for it, {you}. It never came.
+                MEANT_IT: You did warn me, {you}. I can't complain.
+                GUILT_WORKS: You're right, you'd done nothing to me. I'm sorry. | That was unkind of me.
+                GUILT_FAILS: I did think about it first, {you}. | I'm sorry it had to be you.
+                GUILT_NO: I'd agree with you, if it weren't for {why}.
+                FORGIVEN: That's very decent of you, {you}.
+                CALLED_OUT: I'd hoped we could settle this between us, {you}. | That's a little dramatic, {you}.
+                AGREE: I've been worried about {them} too. | {you} has a point about {them}.
+                TABLE_NO: Honestly, {you}, I'm more worried about you. | I don't see it that way, {you}.
+                TAUNTED: You don't need to be like that, {you}. | I'll remember you said that.
+                PRAISED: Oh, thank you, {you}. | That's nice to hear.
+                FLATTERED: You're very generous with those, {you}. Too generous.
                 """);
         voice("charming", """
                 MEET: Hello, my darlings! Who's ready to be my best friend? | Play nice, everyone. I always do.
@@ -154,6 +198,20 @@ final class Lines {
                 OFFER_TRUCE: {you}, darling, let's not fight. A truce, one turn each? You can trust me.
                 THANKS: I knew I liked you, {you}.
                 REFUSED: Your loss, {you}. Really, your loss.
+                THREAT_WORKS: Ooh, scary. Fine, I'll behave. | I love it when you're serious. Alright, {you}.
+                THREAT_FAILS: That's adorable, {you}. | Darling, we both know you can't.
+                BLUFF: You promised me revenge, {you}. I dressed up and everything.
+                MEANT_IT: Ow! You actually meant it, {you}. I'm impressed.
+                GUILT_WORKS: Oh, don't look at me like that. I'll make it up to you.
+                GUILT_FAILS: I'd feel terrible, if I were somebody else. | Shh. It's over now.
+                GUILT_NO: And what about {why}? Hm?
+                FORGIVEN: You're too sweet, {you}. I might even deserve it next time.
+                CALLED_OUT: Tattling, {you}? How cute. | Me? I'd never. Ask anybody.
+                AGREE: {them}? Oh, I've been saying that for ages. | Finally! Yes, let's all look at {them}.
+                TABLE_NO: Honey, I'd worry about you first. | That's a lot of drama, {you}.
+                TAUNTED: Careful, {you}. I bite. | Oh, you'll pay for that one, darling.
+                PRAISED: Stop it. No, go on. | I knew you had taste, {you}.
+                FLATTERED: Three compliments, {you}? What are you after?
                 """);
         voice("gruff", """
                 MEET: Less talking. More attacking. | Alright. Who's first?
@@ -187,6 +245,20 @@ final class Lines {
                 OFFER_TRUCE: Hey, {you}. You don't hit me, I don't hit you. One turn.
                 THANKS: Good. Deal, {you}.
                 REFUSED: Fine by me, {you}. Saves time.
+                THREAT_WORKS: Huh. Okay. You're big. Later, then. | Fine. Not you. Not today.
+                THREAT_FAILS: Ha! Do it, {you}! | You? Don't make me laugh.
+                BLUFF: All bark, {you}!
+                MEANT_IT: There it is! Now that's a hit, {you}.
+                GUILT_WORKS: Ugh. Fine. My bad.
+                GUILT_FAILS: It's combat, {you}. You get hit. | Boo hoo.
+                GUILT_NO: What about {why}? We're even!
+                FORGIVEN: You're alright, {you}.
+                CALLED_OUT: What? I hit things. That's what I do. | Snitch.
+                AGREE: Yeah! Get {them}! | {them}'s big. I like big targets.
+                TABLE_NO: Nah. You're bigger, {you}. | Fight your own fights, {you}.
+                TAUNTED: That's it, {you}. You're next! | Say it to my creatures.
+                PRAISED: Ha! Thanks. | Knew it was good.
+                FLATTERED: You talk too nice, {you}. It's weird.
                 """);
         voice("dry", """
                 MEET: Statistically, three of us are going to lose. | Let's all make some questionable decisions.
@@ -220,6 +292,20 @@ final class Lines {
                 OFFER_TRUCE: A proposal, {you}: neither of us attacks the other for a turn. Any objections?
                 THANKS: A pleasure doing business, {you}.
                 REFUSED: Understood, {you}. Unwise, but understood.
+                THREAT_WORKS: I've run the numbers on that threat, and I'll pass. | Persuasive, {you}. Carry on.
+                THREAT_FAILS: I'll file that under fiction, {you}. | Bold words from that board.
+                BLUFF: I'm marking that threat as expired, {you}.
+                MEANT_IT: Delivered as promised, {you}. How refreshing.
+                GUILT_WORKS: Annoyingly, you have a point. | I appear to have a conscience. How inconvenient.
+                GUILT_FAILS: Your complaint has been received, {you}. | I felt something. It's gone now.
+                GUILT_NO: My records mention {why}, {you}.
+                FORGIVEN: Unexpectedly mature, {you}. Noted.
+                CALLED_OUT: A petition against me? I'm flattered, {you}. | Objection, {you}.
+                AGREE: I'd second that. {them} is becoming a problem. | The evidence against {them} is fairly strong.
+                TABLE_NO: An interesting theory, coming from you, {you}. | Motion denied, {you}.
+                TAUNTED: That goes on your bill, {you}. | I'll be quoting you on that later.
+                PRAISED: I'll allow it. Thank you, {you}. | Correct, {you}.
+                FLATTERED: That's the third one, {you}. I'm starting to suspect a motive.
                 """);
     }
 

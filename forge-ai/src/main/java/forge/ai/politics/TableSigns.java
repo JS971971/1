@@ -13,8 +13,9 @@ public final class TableSigns {
      * @param mood  how the player feels about the person at the screen
      * @param peace whether the player promised not to attack them
      * @param text  the same in words
+     * @param deed  what they just did to that person, who has not said anything about it yet; empty for nothing
      */
-    public record Sign(Mood mood, boolean peace, String text) {
+    public record Sign(Mood mood, boolean peace, String text, String deed) {
     }
 
     private static volatile int game = -1;

@@ -82,6 +82,15 @@ public class VAvatar extends FDisplayObject {
         g.drawLine(line, FACE_INK, x - size * 0.18f, corner, x - size * 0.07f, corner + curve);
         g.drawLine(line, FACE_INK, x - size * 0.07f, corner + curve, x + size * 0.07f, corner + curve);
         g.drawLine(line, FACE_INK, x + size * 0.07f, corner + curve, x + size * 0.18f, corner);
+
+        if (sign.deed().isEmpty()) return;
+        // they did something you have not answered yet: a red mark in the other corner
+        final float mx = r + Utils.scale(1);
+        g.fillCircle(FACE_INK, mx, y, r);
+        g.fillCircle(Color.WHITE, mx, y, r - Math.max(Utils.scale(0.6f), size / 12));
+        final float bar = Math.max(Utils.scale(1), size * 0.17f);
+        g.fillRect(FACE_ANGRY, mx - bar / 2, y - size * 0.3f, bar, size * 0.36f);
+        g.fillCircle(FACE_ANGRY, mx, y + size * 0.23f, bar * 0.6f);
     }
 
     private void drawAITimeoutBar(Graphics g, float w, float h) {

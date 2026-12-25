@@ -65,6 +65,44 @@ public final class TablePolitics {
         }
     }
 
+    /** What a person can say about what an AI player did, or just like that. */
+    public enum Reaction {
+        THREATEN("Threaten", "Mess with me and I'm coming for you.", false),
+        GUILT("Guilt trip", "Really? What did I ever do to you?", true),
+        FORGIVE("Let it go", "No hard feelings.", true),
+        CALL_OUT("Turn the table on them", "Is everybody seeing this? {them} is the problem here.", false),
+        TAUNT("Taunt", "Is that all you've got?", false),
+        PRAISE("Compliment", "Nice play, honestly.", false);
+
+        private final String caption;
+        private final String line;
+        /** Only makes sense when they did something. */
+        private final boolean needsADeed;
+
+        Reaction(final String caption, final String line, final boolean needsADeed) {
+            this.caption = caption;
+            this.line = line;
+            this.needsADeed = needsADeed;
+        }
+
+        public boolean needsADeed() {
+            return needsADeed;
+        }
+
+        @Override
+        public String toString() {
+            return caption + ": \"" + line.replace("{them}", "They") + "\"";
+        }
+    }
+
+    /** What an AI player did to the person, for as long as it is worth a word. */
+    private static final class Deed {
+        String text;
+        double weight;
+        int turn;
+        double damage;
+    }
+
     /** The answer to a {@link Request}. */
     public record Answer(boolean yes, String text) {
     }
@@ -111,6 +149,16 @@ public final class TablePolitics {
         double damageThisTurn;
         int damageTurn = -1;
         TableMemory.Record memory;
+        /** Own turns this player still thinks twice before attacking them, after a threat or a bad conscience. */
+        int wary;
+        /** They threatened this player; and the turn it hurt them again after that, or -1. */
+        boolean threatened;
+        int provoked = -1;
+        /** Threats that nothing came of. */
+        int bluffs;
+        int compliments;
+        int forgiven;
+        int lastWord = -1;
 
         void hurt(final double how, final String what, final int turn) {
             feeling = Math.max(-100, feeling - how);
@@ -152,10 +200,14 @@ public final class TablePolitics {
     private final Set<Player> gone = new HashSet<>();
     private final Map<Player, Player> killers = new HashMap<>();
     private final Deque<String> talk = new ArrayDeque<>();
+    /** While somebody reacts to something: what is being said about it. */
+    private List<String> listening;
     private Player turnOwner;
     private boolean saved;
     /** The one person at the table, who gets to see how the others feel; null when there are several or none. */
     private final Player person;
+    /** What the AI players did to that person lately. */
+    private final Map<Player, Deed> deeds = new HashMap<>();
     /** Who was running away with the game when last looked, for each AI player. */
     private final Map<Player, String> runawayKey = new HashMap<>();
     private final Map<Player, Player> runaway = new HashMap<>();
@@ -195,7 +247,7 @@ public final class TablePolitics {
         final Map<Integer, TableSigns.Sign> signs = new HashMap<>();
         for (final Player ai : partners(person)) {
             signs.put(ai.getId(), new TableSigns.Sign(TableSigns.moodOf(opinion(ai, person).feeling),
-                    promise(ai, person, Kind.NO_ATTACK, null) != null, moodAbout(ai, person)));
+                    promise(ai, person, Kind.NO_ATTACK, null) != null, moodAbout(ai, person), whatTheyDid(ai)));
         }
         TableSigns.show(game.getId(), signs);
     }
@@ -254,6 +306,8 @@ public final class TablePolitics {
         }
         if (promise(ai, null, Kind.HELP, opp) != null) {
             sum += 500;
+        } else if (o.wary > 0) {
+            sum -= 220;
         }
         return (int) sum;
     }
@@ -282,6 +336,8 @@ public final class TablePolitics {
         }
         if (promise(ai, null, Kind.HELP, opp) != null) {
             p += 60;
+        } else if (o.wary > 0) {
+            p -= 25;
         }
         return (int) p;
     }
@@ -512,6 +568,206 @@ public final class TablePolitics {
         }
     }
 
+    // ---- having a word with somebody -----------------------------------------------------------------------------------
+
+    /** What an AI player did to the person at the screen that still wants an answer, or an empty text. */
+    public synchronized String whatTheyDid(final Player ai) {
+        final Deed deed = deeds.get(ai);
+        return deed == null ? "" : deed.text;
+    }
+
+    /** The last thing an AI player said, or an empty text. */
+    public synchronized String lastWordsOf(final Player ai) {
+        String last = "";
+        for (final String line : talk) {
+            if (line.startsWith(ai.getName() + ": ")) {
+                last = line;
+            }
+        }
+        return last;
+    }
+
+    /** Whether the person already said something to this player this turn: more would only be noise. */
+    public synchronized boolean hasSpokenTo(final Player asker, final Player ai) {
+        final Opinion o = opinion(ai, asker);
+        return o == null || o.lastWord == game.getPhaseHandler().getTurn();
+    }
+
+    /**
+     * The person says what they think of an AI player, with everybody listening.
+     *
+     * @return what was said, one line each, and what came of it
+     */
+    public synchronized List<String> react(final Player asker, final Player ai, final Reaction reaction) {
+        final Mind mind = minds.get(ai);
+        final Opinion o = opinion(ai, asker);
+        final int turn = game.getPhaseHandler().getTurn();
+        if (o == null || !ai.isInGame() || o.lastWord == turn) {
+            return List.of();
+        }
+        o.lastWord = turn;
+        final boolean deed = deeds.remove(ai) != null;
+        final List<String> heard = new ArrayList<>();
+        listening = heard;
+        record(asker.getName() + ": \"" + reaction.line.replace("{them}", ai.getName()) + "\"");
+        final double grudge = mind.persona.grudge() / 100.0;
+        final int luck = random.nextInt(31) - 15;
+        String result = "";
+        When reply = null;
+        String why = o.why;
+        switch (reaction) {
+            case THREATEN -> {
+                final int theirs = strength(asker);
+                final boolean scary = theirs * 3 >= ai.getLife() || theirs > 0 && theirs >= strength(ai);
+                final double score = (scary ? 75 : 25) - 25 * o.bluffs - 12 * (grudge - 1) + luck;
+                o.threatened = true;
+                o.provoked = -1;
+                if (score >= 50) {
+                    o.wary = Math.max(o.wary, 2);
+                    o.feeling = Math.max(-100, o.feeling - 3);
+                    reply = When.THREAT_WORKS;
+                    result = ai.getName() + " will think twice about attacking you. If it happens anyway and you do nothing, the threat was empty.";
+                } else {
+                    o.hurt(6 * grudge, null, o.lastHarm);
+                    reply = When.THREAT_FAILS;
+                    result = ai.getName() + " isn't impressed.";
+                }
+            }
+            case GUILT -> {
+                if (o.feeling < -12 && o.why != null) {
+                    reply = When.GUILT_NO;
+                    result = "It didn't work: you started it.";
+                } else {
+                    final boolean ahead = asker == TableView.leader(ai) && TableView.threat(ai, asker) > TableView.threat(ai, ai) * 1.1;
+                    final double score = 32 + 0.5 * mind.persona.mercy() + (asker == ai.getWeakestOpponent() ? 15 : 0) - (ahead ? 30 : 0) + luck;
+                    if (deed && score >= 50) {
+                        o.please(12);
+                        o.wary = Math.max(o.wary, 1);
+                        reply = When.GUILT_WORKS;
+                        result = ai.getName() + " feels bad about it and will go easier on you.";
+                    } else {
+                        reply = When.GUILT_FAILS;
+                        result = "It didn't work.";
+                    }
+                }
+            }
+            case FORGIVE -> {
+                o.please((deed ? 9.0 : 3.0) / (1 + o.forgiven++));
+                reply = When.FORGIVEN;
+                for (final Player other : partners(asker)) {
+                    if (other != ai) {
+                        opinion(other, asker).please(1.5); // good company
+                    }
+                }
+                result = ai.getName() + " likes you a little better.";
+            }
+            case CALL_OUT -> {
+                o.hurt(6 * grudge, null, o.lastHarm);
+                reply = When.CALLED_OUT;
+            }
+            case TAUNT -> {
+                o.hurt(12 * grudge, "that big mouth of yours", o.lastHarm);
+                o.wary = 0;
+                reply = When.TAUNTED;
+                result = ai.getName() + " is more likely to come after you now.";
+            }
+            case PRAISE -> {
+                final boolean tooMuch = o.compliments >= 2;
+                o.please(tooMuch ? 0 : 6.0 / (1 + o.compliments));
+                o.compliments++;
+                reply = tooMuch ? When.FLATTERED : When.PRAISED;
+                result = tooMuch ? ai.getName() + " sees through it." : ai.getName() + " likes you a little better.";
+            }
+        }
+        say(ai, reply, asker, null, why);
+        if (reaction == Reaction.CALL_OUT) {
+            result = callOut(asker, ai, deed);
+        }
+        listening = null;
+        heard.add("");
+        heard.add(result);
+        showSigns();
+        return heard;
+    }
+
+    /** The others make up their own mind about who the problem is. */
+    private String callOut(final Player asker, final Player target, final boolean deed) {
+        final List<String> with = new ArrayList<>();
+        final List<String> against = new ArrayList<>();
+        for (final Player other : partners(asker)) {
+            if (other == target || !other.isOpponentOf(target)) {
+                continue;
+            }
+            final Opinion me = opinion(other, asker);
+            final Opinion them = opinion(other, target);
+            double score = 25 + random.nextInt(21) - 10 + 0.4 * me.feeling - 0.8 * them.feeling + (deed ? 5 : -5);
+            score += target == runaway(other) ? 50 : target == TableView.leader(other) ? 25 : 0;
+            score -= asker == runaway(other) ? 60 : asker == TableView.leader(other) ? 25 : 0;
+            if (promise(other, target, Kind.NO_ATTACK, null) != null) {
+                score -= 20;
+            }
+            if (score >= 40) {
+                them.hurt(12, null, them.lastHarm);
+                with.add(other.getName());
+                say(other, When.AGREE, asker, target, null);
+            } else if (score < 15) {
+                me.hurt(3, null, me.lastHarm);
+                against.add(other.getName());
+                say(other, When.TABLE_NO, asker, target, null);
+            }
+        }
+        if (with.isEmpty()) {
+            return against.isEmpty() ? "Nobody takes sides." : "The table doesn't buy it.";
+        }
+        return String.join(" and ", with) + (with.size() == 1 ? " is" : " are") + " more likely to go after " + target.getName() + " now.";
+    }
+
+    private static int strength(final Player p) {
+        return p.getCreaturesInPlay().stream().mapToInt(Card::getNetCombatDamage).sum();
+    }
+
+    /** Something was done to the person at the screen: worth a word, and a test of whatever threat they made. */
+    private void didToPerson(final Player from, final String text, final double weight, final double damage) {
+        if (person == null || !minds.containsKey(from) || !from.isOpponentOf(person)) {
+            return;
+        }
+        final int turn = game.getPhaseHandler().getTurn();
+        final Deed deed = deeds.computeIfAbsent(from, k -> new Deed());
+        if (damage > 0) {
+            deed.damage = deed.turn == turn ? deed.damage + damage : damage;
+        }
+        final double now = damage > 0 ? 100.0 * deed.damage / Math.max(20, person.getStartingLife()) : weight;
+        if (deed.text == null || deed.turn != turn || now >= deed.weight) {
+            deed.text = damage > 0 ? "hit you for " + (int) deed.damage : text;
+            deed.weight = now;
+        }
+        deed.turn = turn;
+        final Opinion o = opinion(from, person);
+        if (o != null && o.threatened && o.provoked < 0) {
+            o.provoked = turn;
+        }
+    }
+
+    /** The person's turn is over: were the threats worth anything? */
+    private void checkThreats() {
+        for (final Player ai : partners(person)) {
+            final Opinion o = opinion(ai, person);
+            if (o.threatened && o.provoked >= 0) {
+                final boolean paidBack = o.lastHarm >= o.provoked;
+                o.threatened = false;
+                o.provoked = -1;
+                o.bluffs = Math.max(0, o.bluffs + (paidBack ? -1 : 1));
+                if (paidBack) {
+                    o.wary = Math.max(o.wary, 1);
+                } else {
+                    o.wary = 0;
+                }
+                remark(ai, paidBack ? When.MEANT_IT : When.BLUFF, person, null, null, 100);
+            }
+        }
+        deeds.clear();
+    }
+
     /** At the start of its first main phase an AI that is in trouble may propose a truce to whoever could finish it. */
     public static void makeOffers(final Player ai) {
         final TablePolitics table = of(ai);
@@ -587,6 +843,9 @@ public final class TablePolitics {
             lastHurtBy.put(target, from);
             final double share = 100.0 * ev.amount() / Math.max(20, target.getStartingLife());
             final int turn = game.getPhaseHandler().getTurn();
+            if (target == person) {
+                didToPerson(from, null, 0, ev.amount());
+            }
             final Opinion o = opinion(target, from);
             if (o != null) {
                 if (o.damageTurn != turn) {
@@ -644,6 +903,9 @@ public final class TablePolitics {
                     }
                     final Player victim = t instanceof SpellAbility ? ((SpellAbility) t).getActivatingPlayer()
                             : what.isInPlay() ? what.getController() : what.getOwner();
+                    if (victim == person && victim != from) {
+                        didToPerson(from, "went after your " + shortName(what), what.isCommander() ? 24 : 5 + 3 * what.getCMC(), 0);
+                    }
                     final Opinion o = victim == from ? null : opinion(victim, from);
                     if (o == null) {
                         continue;
@@ -675,6 +937,9 @@ public final class TablePolitics {
                 } else {
                     final Card c = d instanceof CardView ? game.findById(d.getId()) : null;
                     who = c == null ? null : defenderOf(c);
+                    if (who != null && who == person && who != attacker) {
+                        didToPerson(attacker, "attacked your " + shortName(c), Math.min(15, 4 * count), 0);
+                    }
                     final Opinion o = who == attacker ? null : opinion(who, attacker);
                     if (o != null) {
                         resent(who, o, Math.min(15, 4 * count), "going after my " + shortName(c), turn);
@@ -716,6 +981,9 @@ public final class TablePolitics {
         if (minds.containsKey(liar)) {
             say(liar, When.I_BREAK_MY_WORD, victim, null, null);
         }
+        if (victim == person) {
+            didToPerson(liar, "broke a promise to you", 60, 0);
+        }
         promises.removeIf(p -> p.from == victim && p.to == liar); // and nobody owes them anything any more
         final Opinion o = opinion(victim, liar);
         if (o != null) {
@@ -737,6 +1005,15 @@ public final class TablePolitics {
             lookForTheDead();
             final Player ended = turnOwner;
             turnOwner = player(ev.turnOwner());
+            if (ended != null && ended == person) {
+                checkThreats();
+            }
+            final Mind over = minds.get(ended);
+            if (over != null) {
+                for (final Opinion o : over.about.values()) {
+                    o.wary = Math.max(0, o.wary - 1);
+                }
+            }
             // whatever was promised for the turn that is over has been kept
             for (final Promise p : new ArrayList<>(promises)) {
                 if (p.from == ended && --p.turns <= 0) {
@@ -797,13 +1074,21 @@ public final class TablePolitics {
         final String first = Character.toUpperCase(text.charAt(0)) + text.substring(1);
         final String line = ai.getName() + ": \"" + first + "\"";
         if (minds.get(ai).persona.talk() > 0 || isAnswer(when)) {
-            talk.addLast(line);
-            if (talk.size() > TALK_KEPT) {
-                talk.removeFirst();
-            }
-            game.fireEvent(new GameEventAddLog(GameLogEntryType.TABLE_TALK, line));
+            record(line);
         }
         return first;
+    }
+
+    private String record(final String line) {
+        if (listening != null) {
+            listening.add(line);
+        }
+        talk.addLast(line);
+        if (talk.size() > TALK_KEPT) {
+            talk.removeFirst();
+        }
+        game.fireEvent(new GameEventAddLog(GameLogEntryType.TABLE_TALK, line));
+        return line;
     }
 
     private static boolean isAnswer(final When when) {
@@ -840,6 +1125,9 @@ public final class TablePolitics {
         }
         if (promise(ai, about, Kind.NO_ATTACK, null) != null) {
             sb.append(promise(about, ai, Kind.NO_ATTACK, null) != null ? ". You have a truce" : ". Promised to leave you alone");
+        }
+        if (o.wary > 0 && promise(ai, about, Kind.NO_ATTACK, null) == null) {
+            sb.append(". Thinks twice about attacking you");
         }
         final Promise help = promise(ai, about, Kind.HELP, null);
         if (help != null) {

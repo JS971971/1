@@ -6,6 +6,7 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
+import java.awt.geom.RoundRectangle2D;
 
 import forge.ai.politics.TableSigns.Mood;
 import forge.ai.politics.TableSigns.Sign;
@@ -52,6 +53,23 @@ final class MoodFace {
             brows.lineTo(x + size * 0.56, y + size * 0.34);
             g.draw(brows);
         }
+        g.dispose();
+    }
+
+    /** They did something to you that you have not said anything about: a red mark, click to answer. */
+    static void paintMark(final Graphics2D g0, final double x, final double y, final double size) {
+        final Graphics2D g = (Graphics2D) g0.create();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        g.setColor(INK);
+        g.fill(new Ellipse2D.Double(x, y, size, size));
+        g.setColor(Color.WHITE);
+        final double ring = Math.max(1, size / 12);
+        g.fill(new Ellipse2D.Double(x + ring, y + ring, size - 2 * ring, size - 2 * ring));
+        g.setColor(new Color(215, 40, 40));
+        final double bar = size * 0.17;
+        g.fill(new RoundRectangle2D.Double(x + size / 2 - bar / 2, y + size * 0.2, bar, size * 0.36, bar, bar));
+        g.fill(new Ellipse2D.Double(x + size / 2 - bar * 0.6, y + size * 0.64, bar * 1.2, bar * 1.2));
         g.dispose();
     }
 }

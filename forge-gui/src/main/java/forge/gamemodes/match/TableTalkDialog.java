@@ -6,6 +6,7 @@ import java.util.List;
 import forge.ai.politics.TableMemory;
 import forge.ai.politics.TablePolitics;
 import forge.ai.politics.TablePolitics.Answer;
+import forge.ai.politics.TablePolitics.Reaction;
 import forge.ai.politics.TablePolitics.Request;
 import forge.game.Game;
 import forge.game.player.Player;
@@ -26,6 +27,13 @@ public final class TableTalkDialog {
             return;
         }
         switch (topic) {
+            case REACT -> {
+                final TablePolitics table = table(me);
+                final Player who = table == null || isBusy(me) ? null : choose(me, "Say something to whom?", table.partners(me.getPlayer()));
+                if (who != null) {
+                    react(me, table, who);
+                }
+            }
             case MERCY -> ask(me, Request.MERCY, null);
             case HELP -> ask(me, Request.HELP, null);
             case TRUCE -> ask(me, Request.TRUCE, null);
@@ -58,20 +66,68 @@ public final class TableTalkDialog {
         if (table == null || isBusy(me)) {
             return;
         }
-        final String more = "More politics";
-        final List<String> choices = List.of(TableTalk.MERCY.toString(), TableTalk.HELP.toString(), TableTalk.TRUCE.toString(),
-                TableTalk.RECENT.toString(), more);
-        final String chosen = me.getGui().oneOrNone(who.getName() + ": " + table.moodAbout(who, me.getPlayer()), choices);
-        if (chosen == null) {
+        // they just did something: that comes first
+        if (!table.whatTheyDid(who).isEmpty() && !table.hasSpokenTo(me.getPlayer(), who) && !react(me, table, who)) {
             return;
         }
-        switch (choices.indexOf(chosen)) {
-            case 0 -> ask(me, Request.MERCY, who);
-            case 1 -> ask(me, Request.HELP, who);
-            case 2 -> ask(me, Request.TRUCE, who);
-            case 3 -> show(me, TableTalk.RECENT);
-            default -> show(me, null);
+        final String say = "Say something";
+        final String more = "More politics";
+        final List<String> choices = new ArrayList<>(List.of(TableTalk.MERCY.toString(), TableTalk.HELP.toString(), TableTalk.TRUCE.toString(),
+                TableTalk.RECENT.toString(), more));
+        if (table.whatTheyDid(who).isEmpty() && !table.hasSpokenTo(me.getPlayer(), who)) {
+            choices.add(0, say);
         }
+        final String chosen = me.getGui().oneOrNone(who.getName() + ": " + table.moodAbout(who, me.getPlayer()), choices);
+        if (chosen == null || isBusy(me)) {
+            return;
+        }
+        if (chosen.equals(say)) {
+            react(me, table, who);
+        } else if (chosen.equals(more)) {
+            show(me, null);
+        } else if (chosen.equals(TableTalk.RECENT.toString())) {
+            show(me, TableTalk.RECENT);
+        } else {
+            ask(me, chosen.equals(TableTalk.MERCY.toString()) ? Request.MERCY : chosen.equals(TableTalk.HELP.toString()) ? Request.HELP : Request.TRUCE, who);
+        }
+    }
+
+    /**
+     * Tell somebody what you think of what they did.
+     *
+     * @return whether the person would rather do something else than that
+     */
+    private static boolean react(final PlayerControllerHuman me, final TablePolitics table, final Player who) {
+        if (table.hasSpokenTo(me.getPlayer(), who)) {
+            me.getGui().message("You've said enough to " + who.getName() + " this turn.", TITLE);
+            return false;
+        }
+        final String deed = table.whatTheyDid(who);
+        final String other = "Something else";
+        final List<String> choices = new ArrayList<>();
+        for (final Reaction r : Reaction.values()) {
+            if (!deed.isEmpty() || !r.needsADeed()) {
+                choices.add(r.toString());
+            }
+        }
+        if (!deed.isEmpty()) {
+            choices.add(other);
+        }
+        final String chosen = me.getGui().oneOrNone(who.getName() + (deed.isEmpty() ? ": " + table.moodAbout(who, me.getPlayer())
+                : " " + deed + ". What do you say?"), choices);
+        if (chosen == null || isBusy(me)) {
+            return false;
+        }
+        for (final Reaction r : Reaction.values()) {
+            if (r.toString().equals(chosen)) {
+                final List<String> heard = table.react(me.getPlayer(), who, r);
+                if (!heard.isEmpty()) {
+                    me.getGui().message(String.join("\n", heard), who.getName());
+                }
+                return false;
+            }
+        }
+        return true;
     }
 
     private static void tell(final PlayerControllerHuman me, final List<String> lines, final String title, final String nothing) {
