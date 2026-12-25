@@ -105,7 +105,8 @@ public class CDock implements ICDoc {
                 Map.entry(DockButtonId.ALPHA_STRIKE,   () -> matchUI.getGameController().alphaStrike()),
                 Map.entry(DockButtonId.TARGETING,      this::toggleTargeting),
                 Map.entry(DockButtonId.AUTO_YIELDS,    () -> new VAutoYieldsAndTriggers(matchUI).showDialog()),
-                Map.entry(DockButtonId.OFFER_DRAW,     () -> matchUI.getGameController().drawOfferAction(DrawOfferMessage.Action.OFFER)));
+                Map.entry(DockButtonId.OFFER_DRAW,     () -> matchUI.getGameController().drawOfferAction(DrawOfferMessage.Action.OFFER)),
+                Map.entry(DockButtonId.POLITICS,       () -> matchUI.getGameController().tableTalk(null)));
         commands.forEach((id, cmd) -> view.getButton(id).setCommand(cmd));
 
         update();

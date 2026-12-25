@@ -154,6 +154,8 @@ public final class TablePolitics {
     private final Deque<String> talk = new ArrayDeque<>();
     private Player turnOwner;
     private boolean saved;
+    /** The one person at the table, who gets to see how the others feel; null when there are several or none. */
+    private final Player person;
     /** Who was running away with the game when last looked, for each AI player. */
     private final Map<Player, String> runawayKey = new HashMap<>();
     private final Map<Player, Player> runaway = new HashMap<>();
@@ -174,6 +176,28 @@ public final class TablePolitics {
             }
         }
         turnOwner = game.getPhaseHandler().getPlayerTurn();
+        Player one = null;
+        int people = 0;
+        for (final Player p : game.getRegisteredPlayers()) {
+            if (!(p.getController() instanceof PlayerControllerAi)) {
+                one = p;
+                people++;
+            }
+        }
+        person = people == 1 ? one : null;
+    }
+
+    /** Puts the right face on every portrait. */
+    private void showSigns() {
+        if (person == null) {
+            return;
+        }
+        final Map<Integer, TableSigns.Sign> signs = new HashMap<>();
+        for (final Player ai : partners(person)) {
+            signs.put(ai.getId(), new TableSigns.Sign(TableSigns.moodOf(opinion(ai, person).feeling),
+                    promise(ai, person, Kind.NO_ATTACK, null) != null, moodAbout(ai, person)));
+        }
+        TableSigns.show(game.getId(), signs);
     }
 
     /** The politics of a game, or null when it has none: a duel, a copy of the game, switched off, nobody who takes part. */
@@ -190,6 +214,7 @@ public final class TablePolitics {
                 if (!fresh.minds.isEmpty()) {
                     game.subscribeToEvents(fresh);
                     fresh.introductions();
+                    fresh.showSigns();
                 }
                 known = fresh;
             }
@@ -370,6 +395,9 @@ public final class TablePolitics {
         if (before != null) {
             return new Answer(before.yes(), say(ai, When.SAME_ANSWER, asker, against, null) + (before.yes() ? " (Yes.)" : " (No.)"));
         }
+        if (request != Request.HELP && promise(ai, asker, Kind.NO_ATTACK, null) != null) {
+            return new Answer(true, "We already have a deal, remember?");
+        }
         if (request != Request.HELP && ph.isPlayerTurn(ai) && ph.inCombat() && !ph.getCombat().getAttackersOf(asker).isEmpty()) {
             return new Answer(false, say(ai, When.TOO_LATE, asker, against, null));
         }
@@ -380,6 +408,7 @@ public final class TablePolitics {
         final When reply = refusal != null ? refusal : request == Request.MERCY ? When.YES_MERCY : request == Request.HELP ? When.YES_HELP : When.YES_TRUCE;
         final Answer answer = new Answer(refusal == null, say(ai, reply, asker, against, o.why));
         mind.given.put(key, answer);
+        showSigns();
         return answer;
     }
 
@@ -533,6 +562,7 @@ public final class TablePolitics {
                 truce(ai, to, 1);
             }
             say(ai, yes ? When.THANKS : When.REFUSED, to, null, null);
+            showSigns();
         }
     }
 
@@ -793,21 +823,29 @@ public final class TablePolitics {
     public synchronized List<String> moods(final Player about) {
         final List<String> out = new ArrayList<>();
         for (final Player ai : partners(about)) {
-            final Opinion o = opinion(ai, about);
-            final StringBuilder sb = new StringBuilder(ai.getName()).append(": ").append(mood((int) o.feeling));
-            if (o.feeling < -15 && o.why != null) {
-                sb.append(" (").append(o.why).append(")");
-            }
-            if (promise(ai, about, Kind.NO_ATTACK, null) != null) {
-                sb.append(promise(about, ai, Kind.NO_ATTACK, null) != null ? ". You have a truce" : ". Promised to leave you alone");
-            }
-            final Promise help = promise(ai, about, Kind.HELP, null);
-            if (help != null) {
-                sb.append(". Promised to go after ").append(help.against.getName());
-            }
-            out.add(sb.append(".").toString());
+            out.add(ai.getName() + ": " + moodAbout(ai, about));
         }
         return out;
+    }
+
+    /** How one AI player feels about somebody, in a sentence or two. */
+    public synchronized String moodAbout(final Player ai, final Player about) {
+        final Opinion o = opinion(ai, about);
+        if (o == null) {
+            return "";
+        }
+        final StringBuilder sb = new StringBuilder(mood((int) o.feeling));
+        if (o.feeling < -15 && o.why != null) {
+            sb.append(" (").append(o.why).append(")");
+        }
+        if (promise(ai, about, Kind.NO_ATTACK, null) != null) {
+            sb.append(promise(about, ai, Kind.NO_ATTACK, null) != null ? ". You have a truce" : ". Promised to leave you alone");
+        }
+        final Promise help = promise(ai, about, Kind.HELP, null);
+        if (help != null) {
+            sb.append(". Promised to go after ").append(help.against.getName());
+        }
+        return sb.append(".").toString();
     }
 
     static String mood(final int feeling) {
@@ -967,6 +1005,7 @@ public final class TablePolitics {
         try {
             if (TableMemory.isPoliticsOn()) {
                 r.run();
+                showSigns();
             }
         } catch (final RuntimeException e) {
             System.err.println("Table politics: " + e + (e.getStackTrace().length > 0 ? " at " + e.getStackTrace()[0] : ""));

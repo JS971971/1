@@ -20,6 +20,7 @@ package forge.screens.match.views;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -28,6 +29,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.regex.Matcher;
 
 import javax.swing.BorderFactory;
 import javax.swing.JPanel;
@@ -37,6 +39,7 @@ import javax.swing.Timer;
 import javax.swing.border.Border;
 import javax.swing.border.LineBorder;
 
+import forge.ai.politics.TableSigns;
 import forge.deck.CommanderBracketCalculator;
 import forge.deck.Deck;
 import forge.game.GameType;
@@ -92,8 +95,23 @@ public class VField implements IVDoc<CField> {
         protected void paintChildren(final Graphics g) {
             super.paintChildren(g);
             paintAITimeoutBar(g);
+            paintMood(g);
         }
     };
+
+    /** How this player feels about the person at the screen (see TablePolitics), in the corner of the portrait. */
+    private void paintMood(final Graphics g) {
+        final TableSigns.Sign sign = getSign();
+        if (sign != null) {
+            final int size = Math.max(16, Math.min(32, lblAvatar.getWidth() / 3));
+            MoodFace.paint((Graphics2D) g, sign, lblAvatar.getX() + lblAvatar.getWidth() - size - 2, lblAvatar.getY() + 2, size);
+        }
+    }
+
+    private TableSigns.Sign getSign() {
+        final GameView gv = matchUI == null ? null : matchUI.getGameView();
+        return gv == null || player == null || player.getHasLost() ? null : TableSigns.get(gv.getId(), player.getId());
+    }
 
     // ---- AI "thinking" timer bar over the avatar (shrinks to 0 at the AI timeout) ----
     private static final Color BAR_BG = new Color(0, 0, 0, 165);
@@ -105,6 +123,16 @@ public class VField implements IVDoc<CField> {
             final List<VField> fields;
             synchronized (LIVE_FIELDS) { fields = new ArrayList<>(LIVE_FIELDS); }
             for (final VField f : fields) { f.refreshAITimeoutBar(); }
+        }));
+        TableSigns.setRepaintHook(() -> SwingUtilities.invokeLater(() -> {
+            final List<VField> fields;
+            synchronized (LIVE_FIELDS) { fields = new ArrayList<>(LIVE_FIELDS); }
+            for (final VField f : fields) {
+                if (f.player != null) {
+                    f.avatarArea.setToolTipText(f.getPlayerDetailsHtml());
+                    f.avatarArea.repaint();
+                }
+            }
         }));
     }
     private final Timer aiTimeoutTimer = new Timer(50, e -> refreshAITimeoutBar());
@@ -491,7 +519,9 @@ public class VField implements IVDoc<CField> {
     }
 
     private String getPlayerDetailsHtml() {
-        final String detailsHtml = player.getDetailsHtml();
+        final TableSigns.Sign sign = getSign();
+        final String detailsHtml = sign == null ? player.getDetailsHtml()
+                : player.getDetailsHtml().replaceFirst("<hr/>", Matcher.quoteReplacement("<hr/>" + sign.text() + " Click to talk.<br/>"));
         final String commanderBracketLine = getCommanderBracketTooltipLine();
         if (commanderBracketLine == null) {
             return detailsHtml;

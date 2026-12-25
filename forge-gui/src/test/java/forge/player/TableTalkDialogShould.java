@@ -1,8 +1,10 @@
 package forge.player;
 
 import forge.ai.LobbyPlayerAi;
+import forge.ai.politics.TableSigns;
 import forge.game.GameLogEntryType;
 import forge.game.phase.PhaseType;
+import forge.game.player.Player;
 import forge.gamemodes.match.TableTalk;
 import forge.gamemodes.match.TableTalkDialog;
 import forge.gamemodes.match.input.Input;
@@ -82,6 +84,32 @@ public class TableTalkDialogShould {
         assertThat(questions).isEmpty();
         assertThat(messages).hasSize(1);
         assertThat(messages.get(0)).contains("Wait");
+    }
+
+    @Test
+    public void talkToTheOneWhosePortraitWasClicked() {
+        final Player augusta = g.game.getPlayers().get(3);
+        assertThat(TableTalkDialog.canTalkTo(me, augusta)).isTrue();
+        assertThat(TableTalkDialog.canTalkTo(me, g.human)).isFalse();
+        TableTalkDialog.talkTo(me, augusta);
+        assertThat(questions).hasSize(1);
+        assertThat(questions.get(0)).startsWith("Augusta: Neutral");
+        assertThat(messages).hasSize(1);
+        assertThat(messages.get(0)).startsWith("Augusta: \"");
+    }
+
+    @Test
+    public void putAFaceOnEveryOpponentsPortrait() {
+        TableTalkDialog.show(me, TableTalk.MOODS); // the politics start here, or with the first turn
+        for (final Player p : g.game.getPlayers()) {
+            final TableSigns.Sign sign = TableSigns.get(g.game.getId(), p.getId());
+            if (p == g.human) {
+                assertThat(sign).isNull();
+            } else {
+                assertThat(sign.mood()).isEqualTo(TableSigns.Mood.NEUTRAL);
+                assertThat(sign.peace()).isFalse();
+            }
+        }
     }
 
     @Test

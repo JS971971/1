@@ -26,9 +26,9 @@ public final class TableTalkDialog {
             return;
         }
         switch (topic) {
-            case MERCY -> ask(me, Request.MERCY);
-            case HELP -> ask(me, Request.HELP);
-            case TRUCE -> ask(me, Request.TRUCE);
+            case MERCY -> ask(me, Request.MERCY, null);
+            case HELP -> ask(me, Request.HELP, null);
+            case TRUCE -> ask(me, Request.TRUCE, null);
             case MOODS -> {
                 final TablePolitics table = table(me);
                 if (table != null) {
@@ -43,6 +43,34 @@ public final class TableTalkDialog {
             }
             case MEMORY -> tell(me, TableMemory.describe(), "What they remember", "Nothing yet. Characters like Celthric remember a game when it's over.");
             case SETTINGS -> settings(me);
+        }
+    }
+
+    /** Whether there is anything to say to this player: an AI player at a table with politics. */
+    public static boolean canTalkTo(final PlayerControllerHuman me, final Player who) {
+        final TablePolitics table = TablePolitics.of(me.getGame());
+        return table != null && who != null && me.getGame().getPlayers().size() > 2 && table.partners(me.getPlayer()).contains(who);
+    }
+
+    /** Somebody's portrait was clicked: everything that can be said to that player. */
+    public static void talkTo(final PlayerControllerHuman me, final Player who) {
+        final TablePolitics table = TablePolitics.of(me.getGame());
+        if (table == null || isBusy(me)) {
+            return;
+        }
+        final String more = "More politics";
+        final List<String> choices = List.of(TableTalk.MERCY.toString(), TableTalk.HELP.toString(), TableTalk.TRUCE.toString(),
+                TableTalk.RECENT.toString(), more);
+        final String chosen = me.getGui().oneOrNone(who.getName() + ": " + table.moodAbout(who, me.getPlayer()), choices);
+        if (chosen == null) {
+            return;
+        }
+        switch (choices.indexOf(chosen)) {
+            case 0 -> ask(me, Request.MERCY, who);
+            case 1 -> ask(me, Request.HELP, who);
+            case 2 -> ask(me, Request.TRUCE, who);
+            case 3 -> show(me, TableTalk.RECENT);
+            default -> show(me, null);
         }
     }
 
@@ -61,7 +89,8 @@ public final class TableTalkDialog {
         return table;
     }
 
-    private static void ask(final PlayerControllerHuman me, final Request request) {
+    /** @param whom the player to ask, or null to choose one */
+    private static void ask(final PlayerControllerHuman me, final Request request, final Player whom) {
         final TablePolitics table = table(me);
         if (table == null) {
             return;
@@ -75,7 +104,7 @@ public final class TableTalkDialog {
             me.getGui().message("With only two of you left, all deals are off.", TITLE);
             return;
         }
-        final Player ai = choose(me, request == Request.HELP ? "Ask whom for help?" : request == Request.MERCY ? "Ask whom for mercy?" : "Offer whom a truce?",
+        final Player ai = whom != null ? whom : choose(me, request == Request.HELP ? "Ask whom for help?" : request == Request.MERCY ? "Ask whom for mercy?" : "Offer whom a truce?",
                 table.partners(me.getPlayer()));
         if (ai == null) {
             return;

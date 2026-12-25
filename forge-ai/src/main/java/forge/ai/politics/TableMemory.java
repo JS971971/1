@@ -127,6 +127,7 @@ public final class TableMemory {
         load();
         politics = on;
         save();
+        TableSigns.redraw();
     }
 
     /** Whether characters remember earlier games. */

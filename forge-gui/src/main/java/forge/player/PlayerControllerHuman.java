@@ -105,6 +105,7 @@ import org.apache.commons.lang3.tuple.Pair;
 import java.io.*;
 import java.util.*;
 import java.util.Map.Entry;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -4047,6 +4048,22 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
     public void tableTalk(final TableTalk what) {
         // the dialogs wait for an answer, so not on the UI thread
         getGame().getAction().invoke(() -> TableTalkDialog.show(this, what));
+    }
+
+    private final AtomicBoolean talking = new AtomicBoolean();
+
+    /** An opponent's portrait was clicked while nothing asks for a player: talk to them, if they are the kind that answers. */
+    public void talkTo(final Player who) {
+        if (!TableTalkDialog.canTalkTo(this, who) || !talking.compareAndSet(false, true)) {
+            return;
+        }
+        getGame().getAction().invoke(() -> {
+            try {
+                TableTalkDialog.talkTo(this, who);
+            } finally {
+                talking.set(false);
+            }
+        });
     }
 
     @Override

@@ -10,6 +10,7 @@ import com.badlogic.gdx.utils.Align;
 import forge.Forge;
 import forge.Graphics;
 import forge.animation.ForgeAnimation;
+import forge.ai.politics.TableSigns;
 import forge.assets.FImage;
 import forge.assets.FSkinColor;
 import forge.assets.FSkinFont;
@@ -42,6 +43,45 @@ public class VAvatar extends FDisplayObject {
     static {
         // wakes the renderer when the bar is due (needed if continuous rendering is off)
         AITimeoutTracker.setRepaintHook(() -> Gdx.graphics.requestRendering());
+        TableSigns.setRepaintHook(() -> Gdx.graphics.requestRendering());
+    }
+
+    private static final Color FACE_INK = new Color(0.12f, 0.12f, 0.12f, 1f);
+    private static final Color FACE_PEACE = new Color(0.27f, 0.63f, 1f, 1f);
+    private static final Color FACE_ANGRY = new Color(0.92f, 0.27f, 0.24f, 1f);
+    private static final Color FACE_ANNOYED = new Color(1f, 0.65f, 0.2f, 1f);
+    private static final Color FACE_NEUTRAL = new Color(0.94f, 0.84f, 0.43f, 1f);
+    private static final Color FACE_FRIENDLY = new Color(0.43f, 0.82f, 0.39f, 1f);
+
+    /** How this player feels about the person holding the phone (see TablePolitics): a face in the corner, tap to talk. */
+    private void drawMood(final Graphics g, final float w, final float h) {
+        final GameView gv = MatchController.instance.getGameView();
+        final TableSigns.Sign sign = gv == null || player.getHasLost() ? null : TableSigns.get(gv.getId(), player.getId());
+        if (sign == null) return;
+        final float size = Math.max(Utils.scale(9), Math.min(w, h) * 0.38f);
+        final float r = size / 2;
+        final float x = w - r - Utils.scale(1);
+        final float y = r + Utils.scale(1);
+        g.fillCircle(sign.peace() ? FACE_PEACE : FACE_INK, x, y, r);
+        g.fillCircle(switch (sign.mood()) {
+            case ANGRY -> FACE_ANGRY;
+            case ANNOYED -> FACE_ANNOYED;
+            case NEUTRAL -> FACE_NEUTRAL;
+            case FRIENDLY -> FACE_FRIENDLY;
+        }, x, y, r - Math.max(Utils.scale(0.8f), size / 9));
+        g.fillCircle(FACE_INK, x - size * 0.16f, y - size * 0.08f, size * 0.06f);
+        g.fillCircle(FACE_INK, x + size * 0.16f, y - size * 0.08f, size * 0.06f);
+        // the middle of the mouth against its corners: below them it smiles
+        final float curve = switch (sign.mood()) {
+            case ANGRY, ANNOYED -> -0.09f;
+            case NEUTRAL -> 0f;
+            case FRIENDLY -> 0.09f;
+        } * size;
+        final float line = Math.max(1f, size * 0.07f);
+        final float corner = y + size * 0.17f - curve / 2;
+        g.drawLine(line, FACE_INK, x - size * 0.18f, corner, x - size * 0.07f, corner + curve);
+        g.drawLine(line, FACE_INK, x - size * 0.07f, corner + curve, x + size * 0.07f, corner + curve);
+        g.drawLine(line, FACE_INK, x + size * 0.07f, corner + curve, x + size * 0.18f, corner);
     }
 
     private void drawAITimeoutBar(Graphics g, float w, float h) {
@@ -172,6 +212,7 @@ public class VAvatar extends FDisplayObject {
         }
 
         drawAITimeoutBar(g, w, h);
+        drawMood(g, w, h);
         if (Forge.altPlayerLayout && Forge.isLandscapeMode())
             return;
 

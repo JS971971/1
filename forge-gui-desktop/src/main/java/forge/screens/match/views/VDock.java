@@ -311,7 +311,8 @@ public class VDock implements IVDoc<CDock> {
         AUTO_YIELDS    (FSkinProp.ICO_AUTOYIELDS,       "lblAutoYieldsAndTriggers",   true),
         VIEW_DECK_LIST (FSkinProp.ICO_DOCK_DECKLIST,    "lblViewDeckList",            true),
         CONCEDE        (FSkinProp.ICO_DOCK_CONCEDE,     "lblConcedeGame",             false),
-        OFFER_DRAW     (FSkinProp.ICO_DOCK_OFFERDRAW,   "lblOfferDraw",               false);
+        OFFER_DRAW     (FSkinProp.ICO_DOCK_OFFERDRAW,   "lblOfferDraw",               false),
+        POLITICS       (FSkinProp.ICO_PLAYERS,          "lblPolitics",                true);
 
         final FSkinProp icon;
         final String labelKey;
