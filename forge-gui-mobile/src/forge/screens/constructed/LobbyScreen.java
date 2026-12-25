@@ -723,6 +723,7 @@ public abstract class LobbyScreen extends LaunchScreen implements ILobbyView {
                     //AI: override settings if somehow player changes it for AI
                     slot.setAvatarIndex(panel.getAvatarIndex());
                     slot.setSleeveIndex(panel.getSleeveIndex());
+                    slot.setAiProfile(panel.getAiProfile());
                 }
                 panel.setTeam(slot.getTeam());
                 panel.setIsReady(slot.isReady());
@@ -1014,7 +1015,7 @@ public abstract class LobbyScreen extends LaunchScreen implements ILobbyView {
                 panel.isArchenemy(),
                 panel.isDevMode(),
                 panel.getAiOptions(),
-                null); // TODO implement AI profile support for mobile
+                panel.getAiProfile());
     }
 
     public List<PlayerPanel> getPlayerPanels() {

@@ -41,6 +41,7 @@ public class VGameMenu extends FDropDownMenu {
         ));
         final IGameController controller = MatchController.instance.getGameController();
         if (controller != null) {
+            addItem(new FMenuItem("Politics", Forge.hdbuttons ? FSkinImage.HDYIELD : FSkinImage.WARNING, e -> controller.tableTalk(null)));
             final IMacroSystem macros = controller.macros();
             // the step and count dialogs wait for an answer, so they must not run on the render thread
             addItem(new FMenuItem(Forge.getLocalizer().getMessage("lblRepeatActionsTooltip"), FSkinImage.MACRO_RECORD, e ->

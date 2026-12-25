@@ -3,6 +3,7 @@ package forge.ai.simulation;
 import forge.ai.PlayerControllerAi;
 import forge.ai.AiController;
 import forge.ai.AiProps;
+import forge.ai.politics.TablePolitics;
 import forge.game.Game;
 import forge.game.card.Card;
 import forge.game.card.CounterEnumType;
@@ -38,12 +39,19 @@ public final class TableView {
         public int aggression = 100;
         /** Percent of the attention that goes to the strongest opponent; an even split between three would be 33. */
         public int threatFocus = 60;
+        /** Percent of the usual interest in what an opponent has, by player id: grudges, promises, somebody running away with it. */
+        private java.util.Map<Integer, Integer> attention = java.util.Map.of();
 
         static Style fromProfile(final AiController ai) {
             final Style s = new Style();
             s.aggression = clamp(ai.getIntProperty(AiProps.TABLE_AGGRESSION), 0, 400);
             s.threatFocus = clamp(ai.getIntProperty(AiProps.TABLE_THREAT_FOCUS), 0, 100);
+            s.attention = TablePolitics.attention(ai.getPlayer());
             return s;
+        }
+
+        private double attention(final Player opp) {
+            return attention.getOrDefault(opp.getId(), 100) / 100.0;
         }
 
         private static int clamp(final int v, final int min, final int max) {
@@ -144,19 +152,29 @@ public final class TableView {
         for (int i = 0; i < n; i++) {
             adj += sorted[n - 1 - i] * (1 - w[i]); // the evaluator took the whole board off already
         }
+        for (int i = 0; i < n; i++) {
+            final double more = style.attention(opponents.get(i)) - 1;
+            if (more != 0) {
+                int rank = 0;
+                while (sorted[n - 1 - rank] != boards[i]) {
+                    rank++;
+                }
+                adj -= boards[i] * w[rank] * more;
+            }
+        }
         for (final Player opp : opponents) {
             if (opp.cantLoseForZeroOrLessLife() || !opp.canLoseLife()) {
                 continue;
             }
             final double start = Math.max(1, opp.getStartingLife());
             final double missing = Math.max(0, Math.min(start, start - opp.getLife()));
-            adj += aggression * LIFE_PRESSURE * missing * (1 + missing / start);
+            adj += aggression * style.attention(opp) * LIFE_PRESSURE * missing * (1 + missing / start);
         }
         return (int) Math.round(adj);
     }
 
     /** How much of a threat an opponent is: what they have in play, cards in hand, and how close they are to dying. */
-    static int threat(final Player viewer, final Player opp) {
+    public static int threat(final Player viewer, final Player opp) {
         int t = boardValue(viewer.getGame(), viewer, opp, new GameStateEvaluator());
         t += OPPONENT_CARD_VALUE * opp.getCardsIn(ZoneType.Hand).size();
         t += 2 * Math.max(0, opp.getLife());
@@ -165,7 +183,7 @@ public final class TableView {
     }
 
     /** The opponent who is furthest ahead: whose permanents and spells matter most. Null when there is none. */
-    static Player leader(final Player ai) {
+    public static Player leader(final Player ai) {
         Player best = null;
         int bestThreat = Integer.MIN_VALUE;
         for (final Player opp : ai.getOpponents()) {

@@ -8,6 +8,7 @@ import forge.game.spellability.SpellAbilityView;
 import forge.game.spellability.StackItemView;
 import forge.gamemodes.match.DrawOfferMessage;
 import forge.gamemodes.match.NextGameDecision;
+import forge.gamemodes.match.TableTalk;
 import forge.gamemodes.match.YieldController;
 import forge.gamemodes.match.YieldUpdate;
 import forge.localinstance.properties.ForgePreferences.FPref;
@@ -23,6 +24,9 @@ public interface IGameController {
     void concede();
 
     void drawOfferAction(DrawOfferMessage.Action action);
+
+    /** Talk to the AI players: ask for something, or see how they feel. Null opens the menu. Only for a local game. */
+    default void tableTalk(TableTalk what) {}
 
     void alphaStrike();
 

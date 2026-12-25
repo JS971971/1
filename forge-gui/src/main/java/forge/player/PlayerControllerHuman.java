@@ -5,9 +5,12 @@ import forge.LobbyPlayer;
 import forge.StaticData;
 import forge.ai.AIOption;
 import forge.ai.AvailableActions;
+import forge.ai.politics.TablePolitics;
 import forge.game.GameState;
 import forge.ai.PlayerControllerAi;
 import forge.game.undo.UndoManager;
+import forge.gamemodes.match.TableTalk;
+import forge.gamemodes.match.TableTalkDialog;
 import forge.gamemodes.net.ProtocolGuiGame;
 import forge.card.*;
 import forge.card.mana.ManaCost;
@@ -111,7 +114,7 @@ import java.util.stream.Collectors;
  * <p>
  * Handles phase skips for now.
  */
-public class PlayerControllerHuman extends PlayerController implements IGameController, IHasForgeLog {
+public class PlayerControllerHuman extends PlayerController implements IGameController, IHasForgeLog, TablePolitics.Negotiator {
 
     /**
      * Cards this player may look at right now, for example when searching a
@@ -4038,6 +4041,18 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
             case ACCEPT -> DrawOfferCoordinator.respond(getGame(), player, true);
             case DECLINE -> DrawOfferCoordinator.respond(getGame(), player, false);
         }
+    }
+
+    @Override
+    public void tableTalk(final TableTalk what) {
+        // the dialogs wait for an answer, so not on the UI thread
+        getGame().getAction().invoke(() -> TableTalkDialog.show(this, what));
+    }
+
+    @Override
+    public boolean considerOffer(final String from, final String offer) {
+        return getGui().showConfirmDialog("\"" + offer + "\"\n\nNeither of you attacks the other for one turn each.",
+                from, "Accept", "Decline");
     }
 
     @Override

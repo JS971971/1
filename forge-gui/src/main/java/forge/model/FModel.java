@@ -23,6 +23,7 @@ import com.google.common.collect.Maps;
 import forge.*;
 import forge.CardStorageReader.ProgressObserver;
 import forge.ai.AiProfileUtil;
+import forge.ai.politics.TableMemory;
 import forge.ai.simulation.AiCardLists;
 import forge.card.CardEdition;
 import forge.card.CardRulesPredicates;
@@ -63,6 +64,7 @@ import forge.localinstance.properties.ForgePreferences;
 import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.player.GamePlayerUtil;
 import forge.util.*;
+import forge.player.UserCharacters;
 import forge.util.storage.IStorage;
 import forge.util.storage.StorageBase;
 
@@ -450,6 +452,9 @@ public final class FModel {
 
         // Preload AI profiles
         AiProfileUtil.loadAllProfiles(ForgeConstants.AI_PROFILE_DIR);
+        // Characters the user made, and what all of them remember of earlier games
+        UserCharacters.load(new File(ForgeConstants.USER_DIR, "characters"));
+        TableMemory.setFile(new File(ForgeConstants.USER_DIR, "table-memory.txt"));
 
         // Card lists of the AI's combo logic: roles of cards, and the two card combos of Commander (the bracket list first)
         AiCardLists.configure(

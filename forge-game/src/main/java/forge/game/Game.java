@@ -123,6 +123,15 @@ public class Game {
     public void markAsSimulationCopy() {
         simulationCopy = true;
     }
+
+    // Who has a grudge against whom, kept for the AI (forge.ai.politics.TablePolitics); copies of the game have none.
+    private Object tablePolitics;
+    public Object getTablePolitics() {
+        return tablePolitics;
+    }
+    public void setTablePolitics(final Object politics) {
+        tablePolitics = politics;
+    }
     // While this is false here, its really set by the Match/Preferences
 
     // If this merges with LKI In the future, it will need to change forms

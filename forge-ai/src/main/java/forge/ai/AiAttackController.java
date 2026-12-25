@@ -22,6 +22,7 @@ import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import forge.ai.ability.ChangeZoneAi;
 import forge.ai.simulation.AttackPreview;
+import forge.ai.politics.TablePolitics;
 import forge.ai.simulation.ExtraCombatPlan;
 import forge.ai.simulation.LegalityGuard;
 import forge.ai.simulation.TableView;
@@ -502,6 +503,7 @@ public class AiAttackController {
             if (opp == taste.weakest()) {
                 score += taste.weakBonus();
             }
+            score += TablePolitics.attackBonus(ai, opp); // grudges, promises, and whoever runs away with the game
             if (forCombatDmg) {
                 if (opp.isMonarch() && ai.canBecomeMonarch()) {
                     score += 80;

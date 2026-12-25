@@ -7,6 +7,7 @@ import javax.swing.JMenuItem;
 
 import com.google.common.collect.Lists;
 
+import forge.gamemodes.match.TableTalk;
 import forge.gamemodes.net.client.ReplayPlayer;
 import forge.localinstance.properties.ForgePreferences;
 import forge.screens.match.CMatchUI;
@@ -34,6 +35,17 @@ public class CMatchUIMenus {
             return menus;
         }
         menus.add(new GameMenu(matchUI).getMenu());
+        final JMenu politics = new JMenu("Politics");
+        for (final TableTalk what : TableTalk.values()) {
+            final JMenuItem item = new JMenuItem(what.toString());
+            item.addActionListener(e -> {
+                if (matchUI.getGameController() != null) {
+                    matchUI.getGameController().tableTalk(what);
+                }
+            });
+            politics.add(item);
+        }
+        menus.add(politics);
         if (ForgePreferences.DEV_MODE) {
             menus.add(new DevModeMenu(matchUI.getCDev()).getMenu());
         }

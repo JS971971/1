@@ -24,6 +24,7 @@ import forge.ai.AiCardMemory.MemorySet;
 import forge.ai.ability.ChangeZoneAi;
 import forge.ai.ability.CountersRemoveAi;
 import forge.ai.ability.LearnAi;
+import forge.ai.politics.TablePolitics;
 import forge.ai.simulation.*;
 import forge.card.CardStateName;
 import forge.card.CardType;
@@ -1967,6 +1968,9 @@ public class AiController {
             final Map<Card, GameEntity> committed = commitAttackers(attacker, combat);
             refineAttackWithFlatMonteCarlo(attacker, combat);
             restoreCommittedAttackers(combat, committed);
+            if (attacker == player) {
+                TablePolitics.keepPromises(attacker, combat);
+            }
         } catch (AITimeoutTracker.Expired e) {
             // out of time: attack with what was decided so far; the validity check below repairs an illegal declaration
         } finally {
@@ -2029,6 +2033,10 @@ public class AiController {
      * (= the AI passes priority) the moment the timer runs out.
      */
     public List<SpellAbility> chooseSpellAbilityToPlay() {
+        // before the clock starts: a person may have to answer first
+        if (TablePolitics.of(game) != null && game.getPhaseHandler().is(PhaseType.MAIN1, player) && game.getStack().isEmpty()) {
+            TablePolitics.makeOffers(player);
+        }
         final long id = AITimeoutTracker.key(game.getId(), player.getId());
         final long timeoutNanos = TimeUnit.SECONDS.toNanos(game.getAITimeout());
         AITimeoutTracker.begin(id, timeoutNanos);

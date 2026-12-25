@@ -22,6 +22,11 @@ final class PodStyles {
         style("Pod Controlling", 60, 75, AiProps.FLAT_MC_HOLD_MANA_WEIGHT, "200", AiProps.FLAT_MC_RISK_WEIGHT, "180");
         style("Pod Leader Hunter", 120, 95);
         style("Pod Opportunist", 200, 33, AiProps.FLAT_MC_RISK_WEIGHT, "120");
+        character("Celthric", "Pod Leader Hunter", "proud", 150, 30, 95, 80);
+        character("Sutlin", "Pod Controlling", "calm", 120, 65, 100, 60);
+        character("Augusta", "Pod Opportunist", "charming", 80, 60, 25, 90);
+        character("Garrick", "Pod Aggressive", "gruff", 110, 35, 80, 70);
+        character("Mirelle", "Pod Balanced", "dry", 90, 50, 85, 70);
     }
 
     private PodStyles() {
@@ -36,6 +41,20 @@ final class PodStyles {
             style.put((AiProps) settings[i], (String) settings[i + 1]);
         }
         STYLES.put(name, style);
+    }
+
+    /** Somebody to play against, with a style, a way to get on with others and a memory: see politics.TablePolitics. */
+    private static void character(final String name, final String style, final String voice, final int grudge, final int mercy,
+                                  final int loyalty, final int talk) {
+        final Map<AiProps, String> character = new HashMap<>(STYLES.get(style));
+        character.put(AiProps.POLITICS, "true");
+        character.put(AiProps.POLITICS_CHARACTER, name);
+        character.put(AiProps.POLITICS_VOICE, voice);
+        character.put(AiProps.POLITICS_GRUDGE, String.valueOf(grudge));
+        character.put(AiProps.POLITICS_MERCY, String.valueOf(mercy));
+        character.put(AiProps.POLITICS_LOYALTY, String.valueOf(loyalty));
+        character.put(AiProps.POLITICS_TALK, String.valueOf(talk));
+        STYLES.put(name, character);
     }
 
     /** Adds the styles that are not among the loaded profiles, on top of the profile they are built on. */

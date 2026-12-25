@@ -2,6 +2,7 @@ package forge.ai.simulation;
 
 import forge.ai.Keystone;
 import forge.ai.*;
+import forge.ai.politics.TablePolitics;
 import forge.ai.simulation.GameStateEvaluator.Score;
 import forge.game.Game;
 import forge.game.GameEntity;
@@ -2226,6 +2227,10 @@ public final class FlatMonteCarloPicker {
         final long start = System.nanoTime();
         try {
             final List<Candidate> cands = buildAttackCandidates(player, combat, cfg.table != null && TableView.isMultiplayer(player));
+            if (cfg.table != null) {
+                // what breaks a promise is not up for discussion, whatever it would bring
+                cands.removeIf(c -> c != cands.get(0) && c.attackers.values().stream().anyMatch(d -> TablePolitics.isSpared(player, d)));
+            }
             if (cands.size() < 2) {
                 return Result.keepHeuristic(null, "single-candidate");
             }

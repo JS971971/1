@@ -16,6 +16,7 @@ public enum GameLogEntryType {
     DISCARD("Discard"),
     COMBAT("Combat"),
     INFORMATION("Information"),
+    TABLE_TALK("Table Talk"),
     STACK_RESOLVE("Resolve Stack"),
     STACK_ADD("Add To Stack"),
     EFFECT_REPLACED("Replacement Effect"),
