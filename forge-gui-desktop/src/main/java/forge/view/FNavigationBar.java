@@ -95,10 +95,7 @@ public class FNavigationBar extends FTitleBarBase {
 
         addNavigationTab(FScreen.HOME_SCREEN);
         addNavigationTab(FScreen.DECK_EDITOR_CONSTRUCTED);
-        if (ForgePreferences.DEV_MODE) {
-            //TODO: Make Workshop available outside developer mode when custom cards supported
-            addNavigationTab(FScreen.WORKSHOP_SCREEN);
-        }
+        addNavigationTab(FScreen.WORKSHOP_SCREEN);
 
         super.addControls();
 

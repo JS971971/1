@@ -1031,6 +1031,12 @@ public final class CardType implements Comparable<CardType>, CardTypeView {
     }
 
     public static class Helper {
+        /** Adds a type the player made up to a section such as CreatureTypes, while the game is running. */
+        public static void addType(String sectionName, String type, String plural) {
+            parseTypes(sectionName, java.util.List.of(type + ":" + plural));
+            sortedSubTypes = null;
+        }
+
         public static final void parseTypes(String sectionName, List<String> content) {
             Set<String> addToSection = null;
 

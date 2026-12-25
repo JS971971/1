@@ -17,13 +17,19 @@
  */
 package forge.gui.card;
 
+import forge.card.CardRules;
 import forge.localinstance.properties.ForgeConstants;
 import forge.util.FileUtil;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 
 public final class CardScriptInfo {
     private String text;
@@ -69,7 +75,7 @@ public final class CardScriptInfo {
     public static CardScriptInfo getScriptFor(final String name) {
         CardScriptInfo script = allScripts.get(name);
         if (script == null) { //attempt to load script if not previously loaded
-            final String filename = name.toLowerCase().replaceAll("[^-a-z0-9_\\s]","").replaceAll("[-\\s]","_").replaceAll("__","_") + ".txt";
+            final String filename = fileNameOf(name);
             String[] folders = {
                 ForgeConstants.CARD_DATA_DIR + File.separator + String.valueOf(filename.charAt(0)),
                 ForgeConstants.CARD_DATA_DIR + File.separator + "upcoming",
@@ -87,5 +93,51 @@ public final class CardScriptInfo {
             }
         }
         return script;
+    }
+
+    /** The script a card was loaded from, wherever that was: a file of its own, or the zip file a release keeps its cards in. */
+    public static CardScriptInfo getScriptFor(final CardRules rules) {
+        final CardScriptInfo script = getScriptFor(rules.getNormalizedName());
+        if (script != null || rules.getPath() == null) {
+            return script;
+        }
+        final File file = new File(rules.getPath());
+        final String text = file.isFile() ? FileUtil.readFileToString(file) : readFromZip(rules.getPath());
+        if (text == null) {
+            return null;
+        }
+        // one inside the zip can be shown and copied, but not changed
+        final CardScriptInfo found = new CardScriptInfo(text.replace("\r", ""), file.isFile() ? file : null);
+        allScripts.put(rules.getNormalizedName(), found);
+        return found;
+    }
+
+    private static String readFromZip(final String path) {
+        final File zipFile = new File(ForgeConstants.CARD_DATA_DIR, "cardsfolder.zip");
+        if (!zipFile.exists()) {
+            return null;
+        }
+        try (ZipFile zip = new ZipFile(zipFile)) {
+            final ZipEntry entry = zip.getEntry(path);
+            if (entry != null) {
+                try (InputStream in = zip.getInputStream(entry)) {
+                    return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+                }
+            }
+        } catch (final IOException ex) {
+            System.err.println("Problem reading " + zipFile + ": " + ex.getMessage());
+        }
+        return null;
+    }
+
+    private static String fileNameOf(final String name) {
+        return name.toLowerCase().replaceAll("[^-a-z0-9_\\s]","").replaceAll("[-\\s]","_").replaceAll("__","_") + ".txt";
+    }
+
+    /** Reads the script again next time, after it was changed somewhere else. */
+    public static void forget(final String name) {
+        if (name != null) {
+            allScripts.remove(name);
+        }
     }
 }

@@ -1,6 +1,8 @@
 package forge.toolbox;
 
+import java.awt.AlphaComposite;
 import java.awt.Cursor;
+import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -62,6 +64,7 @@ public class FTextField extends SkinnedTextField implements ITextField {
 
     private String ghostText;
     private boolean showGhostTextWithFocus;
+    private boolean ghostTextFaint;
 
     private FTextField(final Builder builder) {
         this.setForeground(textColor);
@@ -126,12 +129,21 @@ public class FTextField extends SkinnedTextField implements ITextField {
             //TODO: Make ghost text look more like regular text
             final Insets margin = this.getMargin();
             final Graphics2D g2d = (Graphics2D)g.create();
-            g2d.setFont(this.getFont());
+            g2d.setFont(this.ghostTextFaint ? this.getFont().deriveFont(Font.ITALIC) : this.getFont());
+            if (this.ghostTextFaint) {
+                g2d.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.4f));
+            }
             FSkin.setGraphicsColor(g2d, ghostTextColor);
             g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2d.drawString(this.ghostText, margin.left + 2, getBaseline(getWidth(), getHeight())); //account for borders (TODO: why +15?)
             g2d.dispose();
         }
+    }
+
+    /** Draws the ghost text dim and slanted, for an example that must not be taken for something already typed. */
+    public void setGhostTextFaint(final boolean faint) {
+        this.ghostTextFaint = faint;
+        this.repaint();
     }
 
     public String getGhostText() {

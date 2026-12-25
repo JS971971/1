@@ -22,6 +22,7 @@ import forge.gui.card.CardScriptParser;
 import forge.gui.framework.FScreen;
 import forge.gui.framework.ICDoc;
 import forge.item.PaperCard;
+import forge.localinstance.properties.ForgePreferences;
 import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.model.FModel;
 import forge.screens.workshop.menus.WorkshopFileMenu;
@@ -41,6 +42,8 @@ public enum CCardScript implements ICDoc {
     SINGLETON_INSTANCE;
 
     private PaperCard currentCard;
+    /** The card still picked in the catalog while the form holds a new one. */
+    private PaperCard parkedCard;
     private CardScriptInfo currentScriptInfo;
     private boolean isTextDirty;
     private boolean switchInProgress;
@@ -64,7 +67,11 @@ public enum CCardScript implements ICDoc {
         VCardScript.SINGLETON_INSTANCE.getTxtScript().addFocusListener(new FocusListener() {
             @Override
             public void focusLost(final FocusEvent e) {
-                refresh();
+                if (CCardDesigner.SINGLETON_INSTANCE.isActive()) {
+                    CCardDesigner.SINGLETON_INSTANCE.scriptEdited(VCardScript.SINGLETON_INSTANCE.getTxtScript().getText());
+                } else {
+                    highlightErrors(); // the text stays as it was typed, to be saved or not
+                }
             }
             @Override
             public void focusGained(final FocusEvent e) {
@@ -76,9 +83,61 @@ public enum CCardScript implements ICDoc {
         final boolean isTextNowDirty = !refreshing && currentScriptInfo != null && !VCardScript.SINGLETON_INSTANCE.getTxtScript().getText().equals(currentScriptInfo.getText());
         if (isTextDirty == isTextNowDirty) { return; }
         isTextDirty = isTextNowDirty;
-        VCardDesigner.SINGLETON_INSTANCE.getBtnSaveCard().setEnabled(isTextNowDirty);
-        VCardScript.SINGLETON_INSTANCE.getTabLabel().setText((isTextNowDirty ? "*" : "") + "Card Script");
+        VCardDesigner.SINGLETON_INSTANCE.getBtnSaveCard().setEnabled(hasChanges());
+        updateTab();
+    }
+
+    void updateTab() {
+        VCardScript.SINGLETON_INSTANCE.getTabLabel().setText((hasChanges() ? "*" : "") + "Card Script");
         WorkshopFileMenu.updateSaveEnabled();
+    }
+
+    /** Shows the script the card creator's form has written, without counting that as typing. */
+    void setDesignerText(final String text) {
+        final JTextPane txtScript = VCardScript.SINGLETON_INSTANCE.getTxtScript();
+        refreshing = true;
+        try {
+            if (!txtScript.getText().equals(text)) {
+                txtScript.setText(text);
+                txtScript.setCaretPosition(0);
+            }
+            txtScript.setEditable(CCardDesigner.SINGLETON_INSTANCE.isActive());
+            highlightErrors();
+        } finally {
+            refreshing = false;
+        }
+    }
+
+    /** The form now holds a card that isn't the one picked in the catalog. */
+    void designerOpened() {
+        parkedCard = VWorkshopCatalog.SINGLETON_INSTANCE.getCardManager().getSelectedItem();
+        currentCard = null;
+        currentScriptInfo = null;
+        isTextDirty = false;
+    }
+
+    void designerSaved(final PaperCard card) {
+        parkedCard = null;
+        currentCard = card;
+        currentScriptInfo = null;
+        isTextDirty = false;
+        CardScriptInfo.forget(card.getRules().getNormalizedName());
+    }
+
+    void forgetCard() {
+        parkedCard = null;
+        currentCard = null;
+        currentScriptInfo = null;
+        isTextDirty = false;
+    }
+
+    /** Stops the catalog from opening whichever card it lands on while its list is being rebuilt. */
+    public boolean isSelectionPaused() {
+        return switchInProgress;
+    }
+
+    public void setSelectionPaused(final boolean paused) {
+        switchInProgress = paused;
     }
 
     public PaperCard getCurrentCard() {
@@ -87,19 +146,25 @@ public enum CCardScript implements ICDoc {
 
     public void showCard(final PaperCard card) {
         if (currentCard == card || switchInProgress) { return; }
+        // the list announces its picked card again now and then, which mustn't push aside a card being made
+        if (card == parkedCard && CCardDesigner.SINGLETON_INSTANCE.isActive()) { return; }
 
         if (!canSwitchAway(true)) { //ensure current card saved before changing to a different card
             VWorkshopCatalog.SINGLETON_INSTANCE.getCardManager().setSelectedItem(currentCard); //return selection to current card //TODO: fix so clicking away again doesn't cause weird selection problems
             return;
         }
 
+        parkedCard = null;
         currentCard = card;
-        currentScriptInfo = card != null ? CardScriptInfo.getScriptFor(currentCard.getRules().getNormalizedName()) : null;
+        // the player's own cards open on the card creator's form, which keeps the script for them
+        currentScriptInfo = card != null && !card.getRules().isCustom() ? CardScriptInfo.getScriptFor(currentCard.getRules()) : null;
+        isTextDirty = false;
+        CCardDesigner.SINGLETON_INSTANCE.cardSelected(card);
         refresh();
     }
 
     public void refresh() {
-        if (refreshing) { return; }
+        if (refreshing || CCardDesigner.SINGLETON_INSTANCE.isActive()) { return; }
         refreshing = true;
         try {
             refreshScript();
@@ -111,22 +176,27 @@ public enum CCardScript implements ICDoc {
     private void refreshScript() {
         final JTextPane txtScript = VCardScript.SINGLETON_INSTANCE.getTxtScript();
         txtScript.setText(currentScriptInfo != null ? currentScriptInfo.getText() : "");
-        txtScript.setEditable(currentScriptInfo != null && currentScriptInfo.canEdit());
+        // real cards are only for developers to change: everyone else makes a copy
+        txtScript.setEditable(currentScriptInfo != null && currentScriptInfo.canEdit() && ForgePreferences.DEV_MODE);
         txtScript.setCaretPosition(0); //keep scrolled to top
+        highlightErrors();
+    }
 
+    private void highlightErrors() {
         final StyledDocument doc = VCardScript.SINGLETON_INSTANCE.getDoc();
         final Style error = VCardScript.SINGLETON_INSTANCE.getErrorStyle();
         final Style empty = VCardScript.SINGLETON_INSTANCE.getEmptyStyle();
-        doc.setCharacterAttributes(0, 9999, empty, true);
-        if (FModel.getPreferences().getPrefBoolean(FPref.DEV_WORKSHOP_SYNTAX) && currentScriptInfo != null) {
-            for (final Entry<Integer, Integer> region : new CardScriptParser(currentScriptInfo.getText()).getErrorRegions().entrySet()) {
+        doc.setCharacterAttributes(0, doc.getLength(), empty, true);
+        final boolean designing = CCardDesigner.SINGLETON_INSTANCE.isActive();
+        if (designing || FModel.getPreferences().getPrefBoolean(FPref.DEV_WORKSHOP_SYNTAX) && currentScriptInfo != null) {
+            for (final Entry<Integer, Integer> region : new CardScriptParser(VCardScript.SINGLETON_INSTANCE.getTxtScript().getText()).getErrorRegions().entrySet()) {
                 doc.setCharacterAttributes(region.getKey(), region.getValue(), error, true);
             }
         }
     }
 
     public boolean hasChanges() {
-        return currentScriptInfo != null && isTextDirty;
+        return currentScriptInfo != null && isTextDirty || CCardDesigner.SINGLETON_INSTANCE.hasChanges();
     }
 
     private static final ImmutableList<String> switchAwayOptions = ImmutableList.of(
@@ -141,7 +211,8 @@ public enum CCardScript implements ICDoc {
         switchInProgress = true;
         Singletons.getControl().ensureScreenActive(FScreen.WORKSHOP_SCREEN); //ensure Workshop is active before showing dialog
         final int choice = FOptionPane.showOptionDialog(
-                Localizer.getInstance().getMessage("lblSaveChangesToDestConfirm", currentCard.toString()),
+                Localizer.getInstance().getMessage("lblSaveChangesToDestConfirm", CCardDesigner.SINGLETON_INSTANCE.isActive()
+                    ? CCardDesigner.SINGLETON_INSTANCE.getCardName() : currentCard.toString()),
                 Localizer.getInstance().getMessage("lblSaveChangesConfirm"),
                 FOptionPane.QUESTION_ICON,
                 switchAwayOptions);
@@ -158,9 +229,13 @@ public enum CCardScript implements ICDoc {
     }
 
     public boolean saveChanges() {
+        final String text = VCardScript.SINGLETON_INSTANCE.getTxtScript().getText();
+        if (CCardDesigner.SINGLETON_INSTANCE.isActive()) {
+            CCardDesigner.SINGLETON_INSTANCE.scriptEdited(text); //in case the script box still has the focus
+            return !hasChanges() || CCardDesigner.SINGLETON_INSTANCE.save();
+        }
         if (!hasChanges()) { return true; } //not need if text hasn't been changed
 
-        final String text = VCardScript.SINGLETON_INSTANCE.getTxtScript().getText();
         if (!currentScriptInfo.trySetText(text)) {
             return false;
         }
@@ -169,7 +244,7 @@ public enum CCardScript implements ICDoc {
 
         final String oldName = currentCard.getName();
 
-        final CardRules newRules = CardRules.fromScript(Arrays.asList(text.split("\n")));
+        final CardRules newRules = new CardRules.Reader().readCard(Arrays.asList(text.split("\n")));
         final CardDb cardDb = newRules.isVariant() ? FModel.getMagicDb().getVariantCards() :
             FModel.getMagicDb().getCommonCards();
 

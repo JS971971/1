@@ -86,12 +86,12 @@ public final class CEditorConstructed extends CDeckEditor<Deck> {
         allSections.add(DeckSection.Main);
         allSections.add(DeckSection.Sideboard);
 
+        loadCardPools();
         switch (this.gameType) {
             case Constructed:
                 allSections.add(DeckSection.Avatar);
                 allSections.add(DeckSection.Conspiracy);
 
-                normalPool = FModel.getAllCards();
                 avatarPool = FModel.getAvatarPool();
                 conspiracyPool = FModel.getConspiracyPool();
 
@@ -99,40 +99,25 @@ public final class CEditorConstructed extends CDeckEditor<Deck> {
             case Commander:
                 allSections.add(DeckSection.Commander);
 
-                commanderPool = FModel.getCommanderPool();
-                normalPool = FModel.getAllCards();
-
                 wantUnique = true;
                 break;
             case TinyLeaders:
                 allSections.add(DeckSection.Commander);
-
-                commanderPool = FModel.getTinyLeadersCommander();
-                normalPool = FModel.getAllCards();
 
                 wantUnique = true;
                 break;
             case DuelCommander:
                 allSections.add(DeckSection.Commander);
 
-                commanderPool = FModel.getDuelCommanderCommander();
-                normalPool = FModel.getAllCards();
-
                 wantUnique = true;
                 break;
             case Oathbreaker:
                 allSections.add(DeckSection.Commander);
 
-                commanderPool = FModel.getOathbreakerCommander();
-                normalPool = FModel.getAllCards();
-
                 wantUnique = true;
                 break;
             case Brawl:
                 allSections.add(DeckSection.Commander);
-
-                commanderPool = FModel.getBrawlCommander();
-                normalPool = ItemPool.createFrom(FModel.getFormats().get("Brawl").getAllCards(), PaperCard.class);
 
                 wantUnique = true;
                 break;
@@ -561,6 +546,35 @@ public final class CEditorConstructed extends CDeckEditor<Deck> {
         return this.controller;
     }
 
+    /** The cards decks of this kind are built from. */
+    private void loadCardPools() {
+        normalPool = gameType == GameType.Brawl
+                ? ItemPool.createFrom(FModel.getFormats().get("Brawl").getAllCards(), PaperCard.class) : FModel.getAllCards();
+        commanderPool = switch (gameType) {
+            case Commander -> FModel.getCommanderPool();
+            case TinyLeaders -> FModel.getTinyLeadersCommander();
+            case DuelCommander -> FModel.getDuelCommanderCommander();
+            case Oathbreaker -> FModel.getOathbreakerCommander();
+            case Brawl -> FModel.getBrawlCommander();
+            default -> null;
+        };
+    }
+
+    /** Lists the cards again after one was made, changed or deleted. The deck and the filters stay as they are. */
+    public void refreshCards() {
+        loadCardPools();
+        if (sectionMode == DeckSection.Main || sectionMode == DeckSection.Sideboard) {
+            getCatalogManager().setPool(normalPool, true);
+        } else if (sectionMode == DeckSection.Commander && commanderPool != null) {
+            getCatalogManager().setPool(commanderCatalog(), true);
+        }
+    }
+
+    private ItemPool<PaperCard> commanderCatalog() {
+        return !FModel.getPreferences().getPrefBoolean(FPref.ENFORCE_DECK_LEGALITY) && !gameType.getDeckFormat().hasSignatureSpell()
+                ? normalPool : commanderPool;
+    }
+
     /**
      * Switch between the main deck and the sideboard editor.
      */
@@ -604,13 +618,8 @@ public final class CEditorConstructed extends CDeckEditor<Deck> {
             case Commander:
                 if(gameType == GameType.Constructed)
                     break;
-                DeckFormat df = gameType.getDeckFormat();
-                ItemPool<PaperCard> pool = commanderPool;
-                if (!FModel.getPreferences().getPrefBoolean(FPref.ENFORCE_DECK_LEGALITY) && !df.hasSignatureSpell()) {
-                    pool = normalPool;
-                }
                 this.getCatalogManager().setup(ItemManagerConfig.COMMANDER_POOL);
-                this.getCatalogManager().setPool(pool, true);
+                this.getCatalogManager().setPool(commanderCatalog(), true);
                 this.getCatalogManager().setAllowMultipleSelections(false);
                 this.getDeckManager().setPool(this.controller.getModel().getOrCreate(DeckSection.Commander));
                 break;

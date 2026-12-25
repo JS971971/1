@@ -1,3 +1,19 @@
+# The card creator
+
+On the desktop you can make a card without writing any script. Open the **Workshop** tab and press **New card**, or pick a card in the catalog and press **Copy** to make your own version of it.
+
+Fill in the form and watch the card on the right. The line at the bottom says what is still missing. **Save card** puts the card in the deck editor right away, without a restart.
+
+ - **Abilities by name** covers keywords: tick the common ones, or type others such as `ward 2, cycling 1 R`.
+ - **When something happens**, **Pay a cost to use it**, **Always on** and, for instants and sorceries, **When this spell resolves** build everything else from choices. Boxes that ask for a kind of card take plain words: `goblin`, `artifact or enchantment`, `nonland permanent`, `creature with power 4 or greater`.
+ - **Advanced: add Forge script** takes any line described below, for what the form can't do. The whole script is on the **Card Script** tab, and changes made there show up on the form.
+
+Your cards are kept in the `custom` folder of your user directory: scripts in `cards`, new tokens in `tokens`, pictures in `art`, and rarity, artist and new creature types in `editions/My Cards.txt`. Copy that folder to back them up or share them.
+
+The rest of this page explains how to write a card by hand.
+
+# Writing a card by hand
+
 Using the Forge API you can create your own custom cards and sets. This tutorial will walk you through the process of creating custom cards via the Force Custom Card Script.
 
 If you are trying to script cards for a new set make sure you take advantage of the [Developer Mode](Development/DevMode.md) for testing to try and contribute without any obvious bugs.

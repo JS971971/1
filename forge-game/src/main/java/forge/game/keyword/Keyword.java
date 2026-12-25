@@ -280,6 +280,11 @@ public enum Keyword {
         return displayName;
     }
 
+    /** The kind of keyword, which says what has to follow its name in a script: a cost, an amount, a type or nothing. */
+    public Class<? extends KeywordInstance<?>> getType() {
+        return type;
+    }
+
     public static List<Keyword> getAllKeywords() {
         Keyword[] values = values();
         List<Keyword> keywords = new ArrayList<>(Arrays.asList(values).subList(1, values.length)); //skip UNDEFINED
@@ -294,6 +299,11 @@ public enum Keyword {
     }
 
     private static final Map<String, Set<Keyword>> cardKeywordSetLookup = new HashMap<>();
+
+    /** Forgets a card's keywords, after its script changes while the game is running. */
+    public static void forgetKeywordSet(String cardName) {
+        cardKeywordSetLookup.remove(cardName);
+    }
 
     public static Set<Keyword> getKeywordSet(PaperCard card) {
         String name = card.getName();

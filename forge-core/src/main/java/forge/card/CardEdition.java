@@ -280,6 +280,8 @@ public final class CardEdition implements Comparable<CardEdition> {
      * Equivalent to the set code of CardEdition.UNKNOWN
      */
     public static final String UNKNOWN_CODE = "???";
+    /** The set that holds the player's own cards. */
+    public static final String CUSTOM_CODE = "USER";
     public static final String UNKNOWN_SET_NAME = "UNKNOWN";
     public static final CardEdition UNKNOWN = new CardEdition("1990-01-01", UNKNOWN_CODE, "??", Type.UNKNOWN, UNKNOWN_SET_NAME, FoilType.NOT_SUPPORTED);
     private Date date;
@@ -1028,9 +1030,12 @@ public final class CardEdition implements Comparable<CardEdition> {
                 this.add(E);
                 initAliases(E); //Made a method in case the system changes, so it's consistent.
             }
-            CardEdition customBucket = new CardEdition("2990-01-01", "USER", "USER", Type.CUSTOM_SET, "USER", FoilType.NOT_SUPPORTED);
-            this.add(customBucket);
-            initAliases(customBucket);
+            // the card creator keeps a USER edition file, for the rarity and artist of the cards made with it
+            if (super.get(CUSTOM_CODE) == null) {
+                CardEdition customBucket = new CardEdition("2990-01-01", CUSTOM_CODE, CUSTOM_CODE, Type.CUSTOM_SET, CUSTOM_CODE, FoilType.NOT_SUPPORTED);
+                this.add(customBucket);
+                initAliases(customBucket);
+            }
             this.lock = true; //Consider it initialized and prevent from writing any more data.
         }
 

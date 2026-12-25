@@ -112,6 +112,11 @@ public final class FModel {
         return exclusions.getTags().contains(CardEdition.FUNNY_TAG) ? exclusions::hides : null;
     }
 
+    /** Rebuilds the card pools the next time they are shown, after cards were added or removed. */
+    public static void refreshCardPools() {
+        cardPools.forEach(CardPoolCache::reset);
+    }
+
     private static void applyExclusions() {
         getMagicDb().setPrintExclusion(buildPrintExclusion());
         getMagicDb().setHiddenPrints(buildHiddenPrints());

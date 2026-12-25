@@ -1673,6 +1673,63 @@ public final class CardDb implements ICardDatabase, IDeckGenPool {
         return editor;
     }
 
+    /**
+     * Adds a card the player made, or changes it in place so that decks already holding it follow along. Its print in the
+     * player's own set is replaced; prints in other sets are left alone.
+     */
+    public PaperCard putCustomCard(CardRules rules, CardRarity rarity, String collectorNumber, String artist) {
+        CardRules existing = rulesByPrimaryName.get(rules.getName());
+        if (existing != null && !existing.isCustom()) {
+            throw new IllegalArgumentException(rules.getName() + " is not a custom card");
+        }
+        CardRules current = rules;
+        if (existing != null && existing.getName().equals(rules.getName())) {
+            existing.reinitializeFromRules(rules);
+            current = existing;
+        } else {
+            if (existing != null) {
+                removeCustomCard(existing.getName()); // the same name, spelled with other capitals
+            }
+            rules.setCustom();
+            rulesByPrimaryName.put(rules.getName(), rules);
+        }
+        for (ICardFace face : current.getAllFaces()) {
+            addFaceToDbNames(face, current);
+        }
+        removePrints(current.getName(), CardEdition.CUSTOM_CODE);
+        PaperCard print = new PaperCard(current, CardEdition.CUSTOM_CODE, rarity, IPaperCard.DEFAULT_ART_INDEX, false,
+                collectorNumber, artist, IPaperCard.NO_FUNCTIONAL_VARIANT);
+        addCard(print);
+        reIndex(current);
+        return print;
+    }
+
+    /** Takes out a card the player made. Decks that hold it will show it as missing. */
+    public void removeCustomCard(String name) {
+        CardRules rules = rulesByPrimaryName.get(name);
+        if (rules == null || !rules.isCustom()) {
+            return;
+        }
+        removePrints(name, null);
+        uniqueCardsByRules.remove(rules);
+        for (ICardFace face : rules.getAllFaces()) {
+            if (face != null) {
+                facesByName.remove(face.getName());
+                rulesByAltName.remove(face.getName(), rules);
+            }
+        }
+        rulesByPrimaryName.remove(name);
+    }
+
+    private void removePrints(String name, String setCode) {
+        for (PaperCard print : Lists.newArrayList(allCardsByName.get(name))) {
+            if (setCode == null || setCode.equals(print.getEdition())) {
+                allCardsByName.values().remove(print);
+                allCardsByRules.values().remove(print);
+            }
+        }
+    }
+
     public class Editor {
         private boolean immediateReindex = true;
 

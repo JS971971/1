@@ -50,6 +50,7 @@ import forge.gui.FThreads;
 import forge.gui.GuiBase;
 import forge.item.IPaperCard;
 import forge.item.InventoryItem;
+import forge.gui.card.creator.CustomCards;
 import forge.localinstance.properties.ForgeConstants;
 import forge.util.SleeveArt;
 import forge.localinstance.properties.ForgePreferences;
@@ -520,7 +521,13 @@ public class ImageCache {
                 CardView card = ipc != null ? Card.getCardForUi(ipc).getView() : cardView;
                 String legalString = null;
                 original = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-                if (art != null) {
+                if (ipc != null && ipc.getRules().isCustom()) {
+                    // the player's own cards are always drawn from their current text, around the picture chosen for them
+                    if (art == null) {
+                        art = getCustomArt(ipc.getName());
+                    }
+                    legalString = customCredit(art, ipc.getArtist());
+                } else if (art != null) {
                     Calendar cal = Calendar.getInstance();
                     cal.setTime(StaticData.instance().getCardEdition(ipc.getEdition()).getDate());
                     int year = cal.get(Calendar.YEAR);
@@ -537,6 +544,31 @@ public class ImageCache {
         }
 
         return Pair.of(original, isPlaceholder);
+    }
+
+    /** The line under a card of the player's own, once it has a picture and an artist. */
+    public static String customCredit(final BufferedImage art, final String artist) {
+        return art == null || StringUtils.isBlank(artist) ? null : "Illus. " + artist.trim();
+    }
+
+    private static BufferedImage getCustomArt(final String name) {
+        final String key = "customart:" + name;
+        BufferedImage art = _CACHE.getIfPresent(key);
+        if (art == null) {
+            final File file = CustomCards.artFile(name).toFile();
+            if (!file.exists()) {
+                return null;
+            }
+            try {
+                art = ImageIO.read(file);
+            } catch (final IOException ex) {
+                System.err.println("Could not read card picture " + file + ": " + ex.getMessage());
+            }
+            if (art != null) {
+                _CACHE.put(key, art);
+            }
+        }
+        return art;
     }
 
     private static boolean isWhite(Color color) {

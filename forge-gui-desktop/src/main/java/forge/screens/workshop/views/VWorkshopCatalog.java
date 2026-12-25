@@ -38,15 +38,33 @@ public enum VWorkshopCatalog implements IVDoc<CWorkshopCatalog> {
     VWorkshopCatalog() {
         this.cardManager = new CardManager(cDetailPicture, true, false, false);
         this.cardManager.setCaption(localizer.getMessage("lblCatalog"));
-        final Iterable<PaperCard> allCards = Iterables.concat(FModel.getMagicDb().getCommonCards().getAllCards(), FModel.getMagicDb().getVariantCards().getAllCards());
-        this.cardManager.setPool(ItemPool.createFrom(allCards, PaperCard.class), true);
+        fillPool();
         this.cardManagerContainer.setItemManager(this.cardManager);
 
         this.cardManager.addSelectionListener(e -> {
+            if (CCardScript.SINGLETON_INSTANCE.isSelectionPaused()) { return; }
             final PaperCard card = cardManager.getSelectedItem();
             cDetailPicture.showItem(card);
             CCardScript.SINGLETON_INSTANCE.showCard(card);
         });
+    }
+
+    private void fillPool() {
+        final Iterable<PaperCard> allCards = Iterables.concat(FModel.getMagicDb().getCommonCards().getAllCards(), FModel.getMagicDb().getVariantCards().getAllCards());
+        this.cardManager.setPool(ItemPool.createFrom(allCards, PaperCard.class), true);
+    }
+
+    /** Lists the cards again after one was made or deleted, and picks the given one if it's in view. */
+    public void refreshCards(final PaperCard select) {
+        CCardScript.SINGLETON_INSTANCE.setSelectionPaused(true);
+        try {
+            fillPool();
+            if (select != null) {
+                cardManager.setSelectedItem(select);
+            }
+        } finally {
+            CCardScript.SINGLETON_INSTANCE.setSelectionPaused(false);
+        }
     }
 
     //========== Overridden from IVDoc
