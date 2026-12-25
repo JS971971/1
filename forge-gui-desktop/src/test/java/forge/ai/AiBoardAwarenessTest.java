@@ -39,6 +39,11 @@ public class AiBoardAwarenessTest extends AITest {
         return c;
     }
 
+    /** By name: a card that changed zones is a new object. */
+    private boolean onBattlefield(final String name) {
+        return game.getCardsIn(ZoneType.Battlefield).stream().anyMatch(c -> c.getName().equals(name));
+    }
+
     private void playTheTurn() {
         game.getAction().checkStateEffects(true);
         playUntilPhase(game, PhaseType.END_OF_TURN);
@@ -118,5 +123,72 @@ public class AiBoardAwarenessTest extends AITest {
         final Card sphere = addCard("Commander's Sphere", ai);
         playTheTurn();
         AssertJUnit.assertTrue("the Sphere is worth more in play with three lands", sphere.isInPlay());
+    }
+
+    // ---- plays from a real pod game that a person would not have made ----------------------------------------------------
+
+    @Test(timeOut = LONG)
+    public void aLandfallCreatureIsCastBeforeTheLand() {
+        setUp(true);
+        addCardToZone("Admonition Angel", ai, ZoneType.Hand);
+        addCards("Plains", 3, ai);
+        addCardToZone("Plains", ai, ZoneType.Hand);
+        addCard("Colossal Dreadmaw", opp);
+        playTheTurn();
+        AssertJUnit.assertTrue("the angel should have been cast", onBattlefield("Admonition Angel"));
+        AssertJUnit.assertFalse("the land comes after the angel and exiles their best creature", onBattlefield("Colossal Dreadmaw"));
+    }
+
+    @Test(timeOut = LONG)
+    public void reclamationSageTakesTheEnchantment() {
+        setUp(false);
+        addCardToZone("Reclamation Sage", ai, ZoneType.Hand);
+        addCard("Automated Artificer", opp);
+        addCard("Hallowed Haunting", opp);
+        playTheTurn();
+        AssertJUnit.assertTrue("a 1/3 is not worth the Sage", onBattlefield("Automated Artificer"));
+        AssertJUnit.assertFalse("Hallowed Haunting is", onBattlefield("Hallowed Haunting"));
+    }
+
+    @Test(timeOut = LONG)
+    public void aTrickIsKeptWhenTheDamageIsPrevented() {
+        setUp(true);
+        final Card tusker = ready("Colossal Dreadmaw", ai);
+        final Card growth = addCardToZone("Giant Growth", ai, ZoneType.Hand);
+        // nothing that attacks this player deals damage to them
+        addCard("Glacial Chasm", opp);
+        playTheTurn();
+        AssertJUnit.assertTrue("Giant Growth does nothing for " + tusker, growth.isInZone(ZoneType.Hand));
+    }
+
+    @Test(timeOut = LONG)
+    public void copiesRememberWhatDiedThisTurn() {
+        setUp(false);
+        final Card reward = addCardToZone("Faith's Reward", ai, ZoneType.Hand);
+        final Card old = addCardToZone("Serra Angel", ai, ZoneType.Graveyard);
+        old.setTurnInZone(-1);
+        final Card bears = addCard("Grizzly Bears", ai);
+        game.getAction().checkStateEffects(true);
+        game.getAction().moveToGraveyard(bears, null);
+        final forge.ai.simulation.GameCopier copier = new forge.ai.simulation.GameCopier(game);
+        final Game copy = copier.makeCopy();
+        final Card copiedReward = (Card) copier.find(reward);
+        final java.util.List<Card> back = forge.game.ability.AbilityUtils.getDefinedCards(copiedReward,
+                copiedReward.getFirstSpellAbility().getParam("Defined"), copiedReward.getFirstSpellAbility());
+        AssertJUnit.assertNotNull(copy);
+        AssertJUnit.assertEquals("only what died this turn comes back", 1, back.size());
+        AssertJUnit.assertEquals("Grizzly Bears", back.get(0).getName());
+    }
+
+    @Test(timeOut = LONG)
+    public void fireblastIsCastForTheWin() {
+        setUp(false);
+        addCardToZone("Fireblast", ai, ZoneType.Hand);
+        opp.setLife(4, null);
+        for (final Card land : ai.getLandsInPlay()) {
+            land.setTapped(!land.getName().equals("Mountain"));
+        }
+        playTheTurn();
+        AssertJUnit.assertTrue("two Mountains for the game", game.isGameOver() && ai.hasWon());
     }
 }

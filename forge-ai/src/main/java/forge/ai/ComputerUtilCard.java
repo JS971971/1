@@ -717,6 +717,9 @@ public class ComputerUtilCard {
             value = evaluateLandRemovalPriority(ai, c, null, false);
         } else {
             value = 50 + 30 * c.getCMC();
+            if (!c.isAura() && !c.isEquipment() && (!c.getTriggers().isEmpty() || !c.getStaticAbilities().isEmpty())) {
+                value += 40; // it does something every turn: worth more than a small creature (Reclamation Sage)
+            }
             if (c.isPlaneswalker()) {
                 value += c.getCounters(CounterEnumType.LOYALTY) * 10;
             }

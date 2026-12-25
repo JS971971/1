@@ -283,6 +283,41 @@ public class Zone implements java.io.Serializable, Iterable<Card> {
         return result;
     }
 
+    /**
+     * For a copy of the game (AI simulation): which of the cards came here this turn, and from where. Putting the cards into
+     * the copy's zones makes all of them newcomers from nowhere, so that "put there from the battlefield this turn"
+     * (Faith's Reward) was never true and "entered this turn" always was.
+     *
+     * @param map finds the copy of a card, null for one that is not part of the copied game
+     */
+    public void copyTurnHistoryFrom(final Zone orig, final java.util.function.Function<Card, Card> map) {
+        cardsAddedThisTurn.clear();
+        cardsAddedLastTurn.clear();
+        enteredFromThisTurn.clear();
+        for (final Card c : orig.getCards()) {
+            final Card copy = map.apply(c);
+            if (copy != null) {
+                copy.setTurnInZone(c.getTurnInZone());
+            }
+        }
+        for (final Map.Entry<ZoneType, Card> e : orig.cardsAddedThisTurn.entries()) {
+            final Card copy = map.apply(e.getValue());
+            if (copy != null) {
+                final Card lki = CardCopyService.getLKICopy(copy);
+                cardsAddedThisTurn.put(e.getKey(), lki);
+                if (e.getKey().equals(orig.enteredFromThisTurn.get(e.getValue()))) {
+                    enteredFromThisTurn.put(lki, e.getKey());
+                }
+            }
+        }
+        for (final Map.Entry<ZoneType, Card> e : orig.cardsAddedLastTurn.entries()) {
+            final Card copy = map.apply(e.getValue());
+            if (copy != null) {
+                cardsAddedLastTurn.put(e.getKey(), CardCopyService.getLKICopy(copy));
+            }
+        }
+    }
+
     public void saveLKI(Card c, Card old) {
         final Zone oldZone = game.getZoneOf(old);
         final ZoneType zt = oldZone == null ? ZoneType.Stack : oldZone.getZoneType();

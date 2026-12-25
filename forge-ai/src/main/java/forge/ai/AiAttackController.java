@@ -24,6 +24,7 @@ import forge.ai.ability.ChangeZoneAi;
 import forge.ai.simulation.AttackPreview;
 import forge.ai.simulation.ExtraCombatPlan;
 import forge.ai.simulation.LegalityGuard;
+import forge.ai.simulation.TableView;
 import org.apache.commons.lang3.StringUtils;
 import forge.ai.ability.AnimateAi;
 import forge.game.GameEntity;
@@ -480,15 +481,26 @@ public class AiAttackController {
             return opponents.getFirst();
         }
 
+        // The play style has a say in who is attacked: Leader Hunter goes for the strongest, Opportunist for whoever is easy to finish.
+        final TableView.Taste taste = TableView.taste(ai);
+        // whatever the style: a player who can be finished off is a target
+        final int power = ai.getCreaturesInPlay().stream().filter(c -> !c.isTapped() && !c.isSick()).mapToInt(Card::getNetCombatDamage).sum();
         Map<Player, Integer> threatScores = Maps.newHashMap();
         for (Player opp : opponents) {
             final int life = opp.getLife();
-            int score = ComputerUtil.evaluateBoardPosition(ai, opp);
+            final boolean inReach = life > 0 && life <= power;
+            int score = ComputerUtil.evaluateBoardPosition(ai, opp) * taste.board() / 100;
             int lowLifeThreshold = Math.min(20, opp.getStartingLife());
             if (life > 0 && life < lowLifeThreshold) {
                 // TODO commander damage
                 int lifeDeficit = lowLifeThreshold - life;
-                score += lifeDeficit * lifeDeficit;
+                score += lifeDeficit * lifeDeficit * (inReach ? Math.max(100, taste.weakness()) : taste.weakness()) / 100;
+            }
+            if (opp == taste.leader() || inReach && taste.leaderBonus() > 0) {
+                score += taste.leaderBonus();
+            }
+            if (opp == taste.weakest()) {
+                score += taste.weakBonus();
             }
             if (forCombatDmg) {
                 if (opp.isMonarch() && ai.canBecomeMonarch()) {

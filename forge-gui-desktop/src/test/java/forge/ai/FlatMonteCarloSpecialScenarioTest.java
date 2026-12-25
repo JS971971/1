@@ -140,6 +140,8 @@ public class FlatMonteCarloSpecialScenarioTest extends AITest {
         combat.addAttacker(angel, opp);
         combat.addBlocker(angel, giant);
         combat.setBlocked(angel, true);
+        combat.orderBlockersForDamageAssignment(); // without these two nobody deals combat damage
+        combat.orderAttackersForDamageAssignment();
         final SpellAbility after = choose(PhaseType.COMBAT_DECLARE_BLOCKERS, ai, combat);
         AssertJUnit.assertTrue("a 4/5 lifelink flyer kills the blocking 3/3 and lives: " + show(after),
                 after != null && after.isTurnFaceUp());
@@ -227,6 +229,8 @@ public class FlatMonteCarloSpecialScenarioTest extends AITest {
         combat.addBlocker(bears2, block2);
         combat.setBlocked(bears1, true);
         combat.setBlocked(bears2, true);
+        combat.orderBlockersForDamageAssignment(); // without these two nobody deals combat damage
+        combat.orderAttackersForDamageAssignment();
         final SpellAbility play = choose(PhaseType.COMBAT_DECLARE_BLOCKERS, ai, combat);
         AssertJUnit.assertTrue("+2/+1 wins both trades: " + show(play), isHost(play, "Appeal to Eirdu"));
         AssertJUnit.assertFalse("aimed at a creature in the fight", play.getTargets().isEmpty());
@@ -289,6 +293,8 @@ public class FlatMonteCarloSpecialScenarioTest extends AITest {
         combat.addAttacker(bears, opp);
         combat.addBlocker(bears, block);
         combat.setBlocked(bears, true);
+        combat.orderBlockersForDamageAssignment(); // without these two nobody deals combat damage
+        combat.orderAttackersForDamageAssignment();
         final SpellAbility play = choose(PhaseType.COMBAT_DECLARE_BLOCKERS, ai, combat);
         AssertJUnit.assertTrue("+2/+1 wins the one fight: " + show(play), isHost(play, "Appeal to Eirdu"));
         AssertJUnit.assertTrue("aimed at the blocked creature", play.getTargets().getTargetCards().contains(bears));

@@ -154,13 +154,15 @@ public final class TrialPlay {
             return false;
         }
         final Card host = sa.getHostCard();
-        final int least = sa.isSpell() ? -CARD - 30
+        final boolean trick = isTrick(sa);
+        // what a trick does is over by the end of the turn, so all of it shows: it has to be worth most of the card
+        final int least = trick ? -CARD / 2 - 10 : sa.isSpell() ? -CARD - 30
                 : ComputerUtilCost.isSacrificeSelfCost(sa.getPayCosts()) && !host.isLand() && !host.getManaAbilities().isEmpty() ? -10 : -60;
         final String key = "blunder/" + board() + AiController.castKey(sa) + sa.getAllTargetChoices();
         Integer gain = tried.get(key);
         if (gain == null) {
-            if (spentThisTurn > 6 * controller.trialBudgetNanos()) {
-                return false;
+            if (spentThisTurn > 16 * controller.trialBudgetNanos()) {
+                return trick; // no time left to look: a trick can be kept, anything else is as good as the card logic says
             }
             gain = gain(sa);
             tried.put(key, gain);
@@ -169,6 +171,25 @@ public final class TrialPlay {
             }
         }
         return gain == SUICIDE || twoEdged && gain != NEVER && gain < least;
+    }
+
+    /** Nothing but a boost, a counter or protection for a creature of the AI's own, at instant speed. */
+    private boolean isTrick(final SpellAbility sa) {
+        if (!sa.isSpell() || !sa.getHostCard().isInstant() || !sa.usesTargeting()) {
+            return false;
+        }
+        for (SpellAbility part = sa; part != null; part = part.getSubAbility()) {
+            if (part.getApi() != ApiType.Pump && part.getApi() != ApiType.PutCounter && part.getApi() != ApiType.Protection
+                    && part.getApi() != ApiType.Effect && part.getApi() != ApiType.Cleanup) {
+                return false;
+            }
+        }
+        for (final GameObject target : sa.getTargets()) {
+            if (isTheirs(target)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** What these do, they do to everybody, or to whoever has the most to lose. */
@@ -519,6 +540,10 @@ public final class TrialPlay {
         for (final Player p : game.getPlayers()) {
             hash = hash * 31 + p.getLife();
             hash = hash * 31 + p.getCardsIn(ZoneType.Hand).size();
+            for (final Card effect : p.getCardsIn(ZoneType.Command)) {
+                // "prevent all combat damage this turn" sits here: what was a fine pump before Inkshield is a gift after it
+                hash = hash * 31 + effect.getId();
+            }
         }
         for (final Card c : game.getCardsIn(ZoneType.Battlefield)) {
             hash = hash * 31 + c.getId() * 7 + c.getController().getId() + (c.isCreature() ? 64 * c.getNetPower() : 0);
@@ -709,13 +734,16 @@ public final class TrialPlay {
     }
 
     /** How the AI stands, all opponents taken together counting for a bit more than one of them would. */
-    private static int position(final Player me, final Set<Integer> unknown) {
+    private int position(final Player me, final Set<Integer> unknown) {
+        // as many as there are in the real game: one that died in the copy is good news, not a higher average
+        final int n = ai.getOpponents().size();
         int theirs = 0;
-        int n = 0;
+        int left = 0;
         for (final Player opp : me.getOpponents()) {
             theirs += holdings(opp, unknown);
-            n++;
+            left++;
         }
+        theirs -= 3 * CARD * Math.max(0, n - left);
         return holdings(me, unknown) - (n <= 1 ? theirs : (int) (theirs * (1 + 0.4 * (n - 1)) / n));
     }
 

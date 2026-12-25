@@ -1,5 +1,6 @@
 package forge.ai.simulation;
 
+import forge.ai.PlayerControllerAi;
 import forge.ai.AiController;
 import forge.ai.AiProps;
 import forge.game.Game;
@@ -28,6 +29,8 @@ public final class TableView {
     /** Per point of life missing from a starting total, rising to twice as much as the opponent gets close to dead. */
     private static final double LIFE_PRESSURE = 2.5;
     private static final int OPPONENT_CARD_VALUE = 12;
+    /** The threat focus of a style that has no preference for attacking the leader or anybody else. */
+    private static final int NEUTRAL_FOCUS = 60;
 
     /** The settings of one AI player for games with several opponents, from its profile (see {@link AiProps}). */
     public static final class Style {
@@ -54,6 +57,36 @@ public final class TableView {
     /** Whether more than one opponent is still in the game. */
     public static boolean isMultiplayer(final Player ai) {
         return ai != null && ai.getOpponents().size() > 1;
+    }
+
+    /**
+     * How a play style chooses whom to attack.
+     *
+     * @param leader      the strongest opponent, null when the style does not care
+     * @param leaderBonus added to the leader's score (negative: the style would rather pick on somebody else)
+     * @param weakest     the opponent with the least life, null when the style does not care
+     * @param weakBonus   added to the weakest opponent's score
+     * @param board       percent of the usual weight for what an opponent has in play
+     * @param weakness    percent of the usual weight for an opponent low on life
+     */
+    public record Taste(Player leader, int leaderBonus, Player weakest, int weakBonus, int board, int weakness) {
+        private static final Taste NONE = new Taste(null, 0, null, 0, 100, 100);
+    }
+
+    /** Whom the AI likes to attack at a table of several opponents. Not asked in copies of the game: those are for the moves. */
+    public static Taste taste(final Player ai) {
+        if (!isMultiplayer(ai) || ai.getGame().isSimulationCopy() || !(ai.getController() instanceof PlayerControllerAi)) {
+            return Taste.NONE;
+        }
+        final AiController controller = ((PlayerControllerAi) ai.getController()).getAi();
+        if (!controller.getBoolProperty(AiProps.TABLE_AWARE)) {
+            return Taste.NONE;
+        }
+        final int off = Style.fromProfile(controller).threatFocus - NEUTRAL_FOCUS;
+        if (off >= 0) {
+            return off == 0 ? Taste.NONE : new Taste(leader(ai), 8 * off, null, 0, 100, Math.max(30, 100 - 2 * off));
+        }
+        return new Taste(leader(ai), 8 * off, ai.getWeakestOpponent(), -14 * off, Math.max(30, 100 + 2 * off), 100 - 2 * off);
     }
 
     /** The value of what a player has on the battlefield, by the same rules as {@link GameStateEvaluator}. */

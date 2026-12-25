@@ -75,6 +75,8 @@ public class FlatMonteCarloCombatTrickTest extends AITest {
         // addBlocker only records the blocker: the band is marked blocked (or not) by the declare blockers step, and a band
         // never marked counts as unblocked in combat damage, in the AI checks and in every rollout copy of the game
         combat.setBlocked(attacker, blockers.length > 0);
+        combat.orderBlockersForDamageAssignment(); // without these two nobody deals combat damage
+        combat.orderAttackersForDamageAssignment();
         game.getPhaseHandler().setCombat(combat);
         game.getAction().checkStateEffects(true);
         return combat;
@@ -87,6 +89,8 @@ public class FlatMonteCarloCombatTrickTest extends AITest {
         combat.addAttacker(attacker, ai);
         combat.addBlocker(attacker, blocker);
         combat.setBlocked(attacker, true); // see aiAttack
+        combat.orderBlockersForDamageAssignment(); // without these two nobody deals combat damage
+        combat.orderAttackersForDamageAssignment();
         game.getPhaseHandler().setCombat(combat);
         game.getAction().checkStateEffects(true);
         return combat;

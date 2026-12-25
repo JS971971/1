@@ -2175,7 +2175,7 @@ public class AiController {
         }
 
         CardCollection landsWannaPlay = ComputerUtilAbility.getAvailableLandsToPlay(game, player);
-        if (landsWannaPlay != null && !landsWannaPlay.isEmpty() && flatMonteCarloActive()) {
+        if (landsWannaPlay != null && !landsWannaPlay.isEmpty() && (flatMonteCarloActive() || triesCards())) {
             // landfall: a landfall permanent the lands in play already pay for is cast first, so the land triggers it.
             // Only a payoff the AI wants to cast goes first: the land is never held for a spell it is needed to cast
             final List<SpellAbility> payoffs = LandfallGuard.payoffsFirst(player);
@@ -2491,7 +2491,7 @@ public class AiController {
     private long pointlessPlaysAt = -1;
     /** The last choice came from the card logic or the rollouts, not from a combo plan that knows why it plays what it plays. */
     private boolean ordinaryChoice;
-    private static final int MAX_PREVIEWS = 6;
+    private static final int MAX_PREVIEWS = 12;
 
     /**
      * The AI's choice, tried out before it is made (see {@link PlayPreview}): a play that would do nothing is left out and
@@ -2509,8 +2509,11 @@ public class AiController {
             if (sa == null) {
                 return playNobodyHasRulesFor();
             }
-            if (!preview || !ordinaryChoice || i >= MAX_PREVIEWS) {
+            if (!preview || !ordinaryChoice) {
                 return sa;
+            }
+            if (i >= MAX_PREVIEWS) {
+                return null; // twelve bad ideas in a row: better to do nothing than to make the thirteenth unseen
             }
             String problem = PlayPreview.problem(player, sa);
             if (problem == null && !deckPlan(player).combos.isKeyCard(sa.getHostCard()) && getTrials().isBlunder(sa)) {

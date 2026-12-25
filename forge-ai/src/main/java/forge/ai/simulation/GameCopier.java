@@ -25,6 +25,7 @@ import forge.game.replacement.ReplacementEffect;
 import forge.game.trigger.Trigger;
 import forge.game.trigger.TriggerType;
 import forge.game.zone.PlayerZoneBattlefield;
+import forge.game.zone.Zone;
 import forge.game.zone.ZoneType;
 import forge.item.PaperCard;
 
@@ -370,7 +371,6 @@ public class GameCopier {
             for (Card card : cards) {
                 addCard(newGame, zone, card, aiPlayer);
             }
-            // TODO CardsAddedThisTurn is now messed up
         }
         gameObjectMap = new CopiedGameObjectMap(newGame);
 
@@ -430,6 +430,33 @@ public class GameCopier {
         }
 
         copyLeftThisTurn(newGame, aiPlayer);
+        copyZoneHistory();
+    }
+
+    private void copyZoneHistory() {
+        try {
+            for (final Map.Entry<Player, Player> e : playerMap.entrySet()) {
+                for (final ZoneType zone : ZONES) {
+                    final Zone from = e.getKey().getZone(zone);
+                    final Zone to = e.getValue().getZone(zone);
+                    if (from != null && to != null) {
+                        to.copyTurnHistoryFrom(from, this::copyOf);
+                    }
+                }
+            }
+        } catch (final RuntimeException e) {
+            // history is a refinement: the copy is good without it
+        }
+    }
+
+    /** The copy of a card, also when all that is left of it is its last known information. */
+    private Card copyOf(final Card card) {
+        final Card known = cardMap.get(card);
+        if (known != null) {
+            return known;
+        }
+        final Card now = origGame.findById(card.getId());
+        return now == null ? null : cardMap.get(now);
     }
 
     /**
