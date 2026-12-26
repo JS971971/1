@@ -37,3 +37,13 @@ land later, when it costs a mana" were the same to it.
 - After: the Temple is the first land. When the hand can use the mana right now, the untapped land still comes first.
 
 Code: `LandPlanner`. Tests: `PodManaTest`.
+
+### 3. A forced attacker no longer calls off the whole attack
+
+**Seen:** when a creature has to attack (goad, "attacks each combat if able") and the plan left it at home, the game refuses the
+plan. The AI then threw the plan away and attacked with the forced creature only: 12 times in a single game with a goad commander.
+
+- Before: a goaded Hill Giant is left out of the plan and a Serra Angel is in it. Result: the giant attacks and the angel stays home.
+- After: the forced creature attacks, where the plan wanted it if that is legal, and everybody else attacks as planned.
+
+Code: `AiController.repairAttack`. Tests: `PodAttackTest.aGoadedCreatureDoesNotCallOffTheAttackOfTheOthers`.

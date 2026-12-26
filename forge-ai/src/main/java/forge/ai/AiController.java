@@ -1998,23 +1998,51 @@ public class AiController {
         // Correctness-critical and cheap, so it also runs when the deadline fired (outside the armed region).
         removeUnpayableAttackers(attacker, combat);
 
-        // if invalid: just try an attack declaration that we know to be legal
-        if (!CombatUtil.validateAttackers(combat)) {
-            // only this player's attackers are replaced, so a teammate's part of a team attack stays (CR 805.10b)
-            for (final Card own : CardLists.filterControlledBy(combat.getAttackers(), attacker)) {
-                combat.removeFromCombat(own);
-            }
-            final Map<Card, GameEntity> legal = combat.getAttackConstraints().getLegalAttackers().getLeft();
-            System.err.println("AI Attack declaration invalid, defaulting to: " + legal);
-            for (final Map.Entry<Card, GameEntity> mandatoryAttacker : legal.entrySet()) {
-                if (mandatoryAttacker.getKey().getController().equals(attacker)) {
-                    combat.addAttacker(mandatoryAttacker.getKey(), mandatoryAttacker.getValue());
+        if (!CombatUtil.validateAttackers(combat) && !repairAttack(attacker, combat)) {
+            aiAtk.declareAttackers(combat);
+        }
+    }
+
+    /**
+     * Makes an illegal attack legal with as little change as possible: the creatures that have to attack do, and then
+     * everybody else who was going to, as long as the attack stays legal. A goaded creature the plan had left at home is no
+     * reason to call off the attack of all the others.
+     */
+    static boolean repairAttack(final Player attacker, final Combat combat) {
+        final Map<Card, GameEntity> planned = new LinkedHashMap<>();
+        // only this player's attackers are replaced, so a teammate's part of a team attack stays (CR 805.10b)
+        for (final Card own : CardLists.filterControlledBy(combat.getAttackers(), attacker)) {
+            planned.put(own, combat.getDefenderByAttacker(own));
+            combat.removeFromCombat(own);
+        }
+        final Map<Card, GameEntity> legal = combat.getAttackConstraints().getLegalAttackers().getLeft();
+        for (final Map.Entry<Card, GameEntity> mandatoryAttacker : legal.entrySet()) {
+            if (mandatoryAttacker.getKey().getController().equals(attacker)) {
+                // where to is the plan's choice, if there is one
+                final GameEntity wanted = planned.get(mandatoryAttacker.getKey());
+                combat.addAttacker(mandatoryAttacker.getKey(), mandatoryAttacker.getValue());
+                if (wanted != null && wanted != mandatoryAttacker.getValue()) {
+                    combat.removeFromCombat(mandatoryAttacker.getKey());
+                    combat.addAttacker(mandatoryAttacker.getKey(), wanted);
+                    if (!CombatUtil.validateAttackers(combat)) {
+                        combat.removeFromCombat(mandatoryAttacker.getKey());
+                        combat.addAttacker(mandatoryAttacker.getKey(), mandatoryAttacker.getValue());
+                    }
                 }
             }
-            if (!CombatUtil.validateAttackers(combat)) {
-                aiAtk.declareAttackers(combat);
+        }
+        if (!CombatUtil.validateAttackers(combat)) {
+            return false;
+        }
+        for (final Map.Entry<Card, GameEntity> e : planned.entrySet()) {
+            if (e.getValue() != null && !combat.isAttacking(e.getKey()) && CombatUtil.canAttack(e.getKey(), e.getValue())) {
+                combat.addAttacker(e.getKey(), e.getValue());
+                if (!CombatUtil.validateAttackers(combat)) {
+                    combat.removeFromCombat(e.getKey());
+                }
             }
         }
+        return true;
     }
 
     private void removeUnpayableAttackers(final Player attackingPlayer, Combat combat) {

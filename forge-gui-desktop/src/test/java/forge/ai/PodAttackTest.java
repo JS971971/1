@@ -1,6 +1,9 @@
 package forge.ai;
 
 import forge.game.card.Card;
+import forge.game.combat.Combat;
+import forge.game.combat.CombatUtil;
+import forge.game.phase.PhaseType;
 import org.testng.AssertJUnit;
 import org.testng.annotations.Test;
 
@@ -75,5 +78,23 @@ public class PodAttackTest extends PodTest {
         final Card giant = ready("Hill Giant", ai);
         playTheTurn();
         AssertJUnit.assertFalse("attacking with the only blocker loses the game", giant.isTapped());
+    }
+
+    @Test(timeOut = LONG)
+    public void aGoadedCreatureDoesNotCallOffTheAttackOfTheOthers() {
+        pod("Pod Balanced", false);
+        final Card goaded = ready("Hill Giant", ai);
+        final Card angel = ready("Serra Angel", ai);
+        goaded.addGoad(game.getNextTimestamp(), a);
+        game.getAction().checkStateEffects(true);
+        game.getPhaseHandler().devModeSet(PhaseType.COMBAT_DECLARE_ATTACKERS, ai);
+        final Combat combat = new Combat(ai);
+        combat.addAttacker(angel, b); // the giant was left at home, which goad does not allow
+        AssertJUnit.assertFalse(CombatUtil.validateAttackers(combat));
+        AssertJUnit.assertTrue(AiController.repairAttack(ai, combat));
+        AssertJUnit.assertTrue("the angel had nothing to do with it", combat.isAttacking(angel, b));
+        AssertJUnit.assertTrue("the goaded giant attacks", combat.isAttacking(goaded));
+        AssertJUnit.assertNotSame("and not the one who goaded it", a, combat.getDefenderByAttacker(goaded));
+        AssertJUnit.assertTrue(CombatUtil.validateAttackers(combat));
     }
 }
