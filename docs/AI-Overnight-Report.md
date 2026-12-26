@@ -27,7 +27,7 @@ happens times how dumb it looks at the table (1-5). "Seen" counts the six games;
 | 6 | Everybody attacks, nobody stays home, for a few points of damage | 9 | 3 | |
 | 7 | "Choose three, may repeat" spells (the Confluences) can never be cast | 9 turns | 5 | fixed (7) |
 | 8 | Instants cast in the own upkeep because some trigger is on the stack | 5 | 4 | fixed (8) |
-| 9 | "Choose an opponent" gifts always go to the first player listed | 7 | 4 | |
+| 9 | "Choose an opponent" gifts always go to the first player listed | 7 | 4 | fixed (10) |
 | 10 | Removal on a commander that comes straight back | 6 | 4 | |
 | 11 | Ramp rots in hand while the player is short on mana | 5 | 4 | |
 | 12 | A creature whose enter trigger the AI does not know can never be cast (Kardur) | 5 turns | 5 | fixed (9) |
@@ -145,3 +145,12 @@ game. About 40 cards, 16 of them legends.
 - After: cast like any other creature.
 
 Code: `AiController.isUnknownRatherThanBad`. Tests: `PodSpellTest`.
+
+### 10. "Choose an opponent" looks at the opponents
+
+**Seen:** 7 of 7 such choices went to the first player in turn order: six creatures given to Garrick in game 209, by players who were angry with him.
+
+- After: what follows decides. A gift goes to whoever is the least danger, something bad to whoever is ahead or has it coming, and not to
+  a player the AI has promised to leave alone.
+
+Code: `ChoosePlayerAi`. Tests: `PodSpellTest.aGiftGoesToWhoeverIsTheLeastDanger`.

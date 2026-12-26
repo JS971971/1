@@ -6,6 +6,8 @@ import forge.ai.AiAbilityDecision;
 import forge.ai.AiPlayDecision;
 import forge.ai.AiPlayerPredicates;
 import forge.ai.SpellAbilityAi;
+import forge.ai.politics.TablePolitics;
+import forge.ai.simulation.TableView;
 import forge.game.player.Player;
 import forge.game.player.PlayerCollection;
 import forge.game.player.PlayerPredicates;
@@ -28,6 +30,69 @@ public class ChoosePlayerAi extends SpellAbilityAi {
     @Override
     protected AiAbilityDecision doTriggerNoCost(Player ai, SpellAbility sa, boolean mandatory) {
         return canPlay(ai, sa);
+    }
+
+    /**
+     * One of the opponents, with no word in the card script about what for: what follows decides. Somebody who gets something
+     * out of it should be the least of the AI's worries, somebody who suffers should be the player who is ahead, or the one the
+     * AI has a score to settle with.
+     */
+    private static Player bestOpponentFor(final Player ai, final SpellAbility sa, final Iterable<Player> choices) {
+        final PlayerCollection opponents = new PlayerCollection(choices).filter(PlayerPredicates.isOpponentOf(ai));
+        if (opponents.size() < 2) {
+            return Iterables.getFirst(choices, null);
+        }
+        final boolean gift = isGift(sa);
+        Player best = null;
+        int bestScore = Integer.MIN_VALUE;
+        for (final Player p : opponents) {
+            int score = TableView.threat(ai, p);
+            if (gift) {
+                score = -score - Math.max(0, TablePolitics.attackBonus(ai, p));
+            } else {
+                score += TablePolitics.attackBonus(ai, p); // not somebody the AI has promised to leave alone
+            }
+            if (score > bestScore) {
+                bestScore = score;
+                best = p;
+            }
+        }
+        return best;
+    }
+
+    /** Whether the chosen player is better off for being chosen. When in doubt it is something bad. */
+    private static boolean isGift(final SpellAbility sa) {
+        for (SpellAbility part = sa; part != null; part = part.getSubAbility()) {
+            // what a coin flip, a vote or a choice leads to
+            for (final SpellAbility further : part.getAdditionalAbilities().values()) {
+                if (isGift(further)) {
+                    return true;
+                }
+            }
+            if (part.getApi() == null) {
+                continue;
+            }
+            if (part.getParamOrDefault("NewController", "").contains("Chosen")) {
+                return true;
+            }
+            final boolean theirs = part.getParamOrDefault("Defined", "").contains("Chosen")
+                    || part.getParamOrDefault("Controller", "").contains("Chosen") || part.getParamOrDefault("TokenOwner", "").contains("Chosen");
+            switch (part.getApi()) {
+                case Draw:
+                case GainLife:
+                case Token:
+                case CopyPermanent:
+                case CopySpellAbility:
+                case BecomeMonarch:
+                    if (theirs) {
+                        return true;
+                    }
+                    break;
+                default:
+                    break;
+            }
+        }
+        return false;
     }
 
     @Override
@@ -78,8 +143,7 @@ public class ChoosePlayerAi extends SpellAbilityAi {
                 }
             }
         } else {
-            System.out.println("Default player choice logic.");
-            chosen = Iterables.contains(choices, ai) ? ai : Iterables.getFirst(choices, null);
+            chosen = Iterables.contains(choices, ai) ? ai : bestOpponentFor(ai, sa, choices);
         }
         return chosen;
     }
