@@ -482,6 +482,9 @@ public class AiAttackController {
     public static Player choosePreferredDefenderPlayer(Player ai, boolean forCombatDmg) {
         return choosePreferredDefenderPlayer(ai, forCombatDmg, ai.getOpponents());
     }
+    /** Nobody there who could block. */
+    private static final int OPEN_BONUS = 90;
+
     private static Player choosePreferredDefenderPlayer(Player ai, boolean forCombatDmg, PlayerCollection opponents) {
         if (opponents.size() < 2) {
             return opponents.getFirst();
@@ -491,22 +494,31 @@ public class AiAttackController {
         final TableView.Taste taste = TableView.taste(ai);
         // whatever the style: a player who can be finished off is a target
         final int power = ai.getCreaturesInPlay().stream().filter(c -> !c.isTapped() && !c.isSick()).mapToInt(Card::getNetCombatDamage).sum();
+        final Player runaway = TablePolitics.runawayFor(ai);
         Map<Player, Integer> threatScores = Maps.newHashMap();
         for (Player opp : opponents) {
             final int life = opp.getLife();
             final boolean inReach = life > 0 && life <= power;
-            int score = ComputerUtil.evaluateBoardPosition(ai, opp) * taste.board() / 100;
+            int score = ComputerUtil.evaluateBoardPosition(ai, opp) * (runaway == null ? taste.board() : Math.max(100, taste.board())) / 100;
             int lowLifeThreshold = Math.min(20, opp.getStartingLife());
             if (life > 0 && life < lowLifeThreshold) {
                 // TODO commander damage
                 int lifeDeficit = lowLifeThreshold - life;
                 score += lifeDeficit * lifeDeficit * (inReach ? Math.max(100, taste.weakness()) : taste.weakness()) / 100;
             }
+            // nobody there to block: a free hit, on the leader above all
+            final boolean open = TableView.isMultiplayer(ai) && opp.getCreaturesInPlay().stream().allMatch(Card::isTapped);
             if (opp == taste.leader() || inReach && taste.leaderBonus() > 0) {
-                score += taste.leaderBonus();
+                // nobody looks for an easier target while somebody runs away with the game
+                score += opp == runaway || open ? Math.max(0, taste.leaderBonus()) : taste.leaderBonus();
             }
-            if (opp == taste.weakest()) {
-                score += taste.weakBonus();
+            if (opp == taste.weakest() && (runaway == null || opp == runaway || inReach)) {
+                // the least life is a reason when it is little: one point less than the others at 39 is none
+                final double left = life / (double) Math.max(1, opp.getStartingLife());
+                score += (int) (taste.weakBonus() * (inReach ? 1 : Math.max(0, Math.min(1, (0.65 - left) / 0.35))));
+            }
+            if (open) {
+                score += OPEN_BONUS;
             }
             score += TablePolitics.attackBonus(ai, opp); // grudges, promises, and whoever runs away with the game
             if (forCombatDmg) {

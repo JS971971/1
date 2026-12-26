@@ -214,6 +214,7 @@ public final class TablePolitics {
     /** Who was running away with the game when last looked, for each AI player. */
     private final Map<Player, String> runawayKey = new HashMap<>();
     private final Map<Player, Player> runaway = new HashMap<>();
+    private final Map<Player, Integer> runawayLead = new HashMap<>();
 
     private TablePolitics(final Game game) {
         this.game = game;
@@ -295,6 +296,16 @@ public final class TablePolitics {
         return table == null ? 0 : table.bonus(ai, opp);
     }
 
+    /** The opponent who runs away with the game in the eyes of this player, or null. */
+    public static Player runawayFor(final Player ai) {
+        final TablePolitics table = of(ai);
+        return table == null ? null : table.runawaySafely(ai);
+    }
+
+    private synchronized Player runawaySafely(final Player ai) {
+        return runaway(ai);
+    }
+
     private synchronized int bonus(final Player ai, final Player opp) {
         final Opinion o = opinion(ai, opp);
         if (o == null) {
@@ -305,7 +316,7 @@ public final class TablePolitics {
         }
         double sum = o.feeling < 0 ? -2.4 * o.feeling : -1.5 * o.feeling;
         if (opp == runaway(ai)) {
-            sum += 160;
+            sum += 160 + Math.min(240, runawayLead.getOrDefault(ai, 0) / 3); // the further ahead, the more it is everybody's problem
         }
         if (promise(ai, null, Kind.HELP, opp) != null) {
             sum += 500;
@@ -427,6 +438,7 @@ public final class TablePolitics {
         final Player ahead = top != null && top.isOpponentOf(ai) && first - second >= RUNAWAY_LEAST && first >= second * 1.35 ? top : null;
         runawayKey.put(ai, key);
         runaway.put(ai, ahead);
+        runawayLead.put(ai, ahead == null ? 0 : first - second - RUNAWAY_LEAST);
         return ahead;
     }
 

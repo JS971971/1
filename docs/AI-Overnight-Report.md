@@ -23,7 +23,7 @@ happens times how dumb it looks at the table (1-5). "Seen" counts the six games;
 | 2 | Main phase 1 spends the mana on a sink (class levels with no creatures, a curse, Chaos Wand) while the creature or commander waits | 13 | 4 | fixed (11) |
 | 3 | The commander stays in the command zone although it can be paid | 11 | 4 | fixed (11) |
 | 4 | Board wipes: judged by the next seat only, never for -X/-X, cast before combat, Disk never cast | 9 | 5 | fixed (4) |
-| 5 | The player with the least life is dogpiled, the leader is left alone (politics) | 6 | 3 | |
+| 5 | The player with the least life is dogpiled, the leader is left alone (politics) | 6 | 3 | fixed (16) |
 | 6 | Everybody attacks, nobody stays home, for a few points of damage | 9 | 3 | |
 | 7 | "Choose three, may repeat" spells (the Confluences) can never be cast | 9 turns | 5 | fixed (7) |
 | 8 | Instants cast in the own upkeep because some trigger is on the stack | 5 | 4 | fixed (8) |
@@ -223,3 +223,17 @@ Code: `RemovalPatience`, `ComputerUtilCard.useRemovalNow`. Tests: `PodRemovalTes
 **Theft** also looks at all types of permanents now. Before (game 108, turn 35): a 0/1 insect under Darksteel Mutation was stolen next to a Sol Ring.
 
 Code: `TablePolitics`, `ComputerUtilCard`, `ControlGainAi`. Tests: `PodPoliticsTest`, `PodRemovalTest.theBestThingIsStolenWhateverItsType`.
+
+### 16. Who gets attacked: the open leader, not whoever is a point behind
+
+**Seen:** 40 of 57 attacks went at the lowest life total. In game 201, 10 of the 12 attacks before turn 27 hit Celthric, who had four lands and a 2/2, because
+he had been a point below the others early on. Sutlin, who won the game with every creature tapped, took 2 damage.
+
+- The bonus for "the weakest" was all or nothing and went to 39 life against 40. Now it grows as life falls below two thirds, and is
+  full for somebody who can be killed.
+- An opponent with no untapped creature is a free hit, and counts as one. Even the opportunist takes it from the leader.
+- While somebody is running away with the game nobody looks for an easier target, and the further ahead, the more it weighs. It
+  was a fixed amount that the "easy target" bonus always outweighed.
+- Unchanged: a player who can be finished is finished, and the characters keep their tastes and grudges.
+
+Code: `AiAttackController.choosePreferredDefenderPlayer`, `TablePolitics.bonus`. Tests: `PodPoliticsTest`.

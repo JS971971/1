@@ -133,4 +133,41 @@ public class PodPoliticsTest extends PodTest {
             }
         }
     }
+
+    @Test(timeOut = LONG)
+    public void theLeaderWithNothingUntappedIsAttacked() {
+        // from a real game: ten of twelve attacks on the most harmless player, who had a point of life less, while the winner of the
+        // game sat there with every creature tapped
+        for (final String who : new String[]{"Augusta", "Garrick", "Mirelle", "Celthric", "Sutlin"}) {
+            pod(who, false);
+            ready("Craw Wurm", ai);
+            ready("Craw Wurm", ai);
+            ready("Grizzly Bears", a);
+            a.setLife(38, null);
+            for (int i = 0; i < 2; i++) {
+                ready("Hill Giant", b).setTapped(true);
+            }
+            addCard("Gilded Lotus", b);
+            ready("Grizzly Bears", c);
+            playTheTurn();
+            AssertJUnit.assertTrue(who + ": " + a.getLife() + " " + b.getLife() + " " + c.getLife(), b.getLife() < 40);
+        }
+    }
+
+    @Test(timeOut = LONG)
+    public void thePlayerInReachIsStillAttacked() {
+        for (final String who : new String[]{"Augusta", "Garrick"}) {
+            pod(who, false);
+            ready("Craw Wurm", ai);
+            ready("Craw Wurm", ai);
+            ready("Grizzly Bears", a);
+            a.setLife(5, null);
+            for (int i = 0; i < 2; i++) {
+                ready("Hill Giant", b).setTapped(true);
+                ready("Hill Giant", c);
+            }
+            playTheTurn();
+            AssertJUnit.assertTrue(who, a.hasLost());
+        }
+    }
 }
