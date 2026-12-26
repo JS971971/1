@@ -50,9 +50,9 @@ happens times how dumb it looks at the table (1-5). "Seen" counts the six games;
 |---|---|---|---|---|
 | 25 | Too passive since fix 17: free hits not taken at 39 life | 13% of turns, 6% before | 4 | fixed (22) |
 | 26 | Removal kept too long since fix 14, or fired at once when the creature has a trigger | 4 | 4-5 | fixed (23) |
-| 27 | The creature that would kill is tapped for a small ability before combat | 3 | 5 | |
-| 28 | Of two players it can kill, it kills the one who was no danger | 1 | 5 | |
-| 29 | A board wipe on the own winning board, with one opponent left | 1 | 5 | |
+| 27 | The creature that would kill is tapped for a small ability before combat | 3 | 5 | fixed (24) |
+| 28 | Of two players it can kill, it kills the one who was no danger | 1 | 5 | fixed (24) |
+| 29 | A board wipe on the own winning board, with one opponent left | 1 | 5 | fixed (24) |
 | 30 | Removal for X goes to the flyers and leaves the 27/27 with trample | 1 | 5 | |
 | 31 | A free "you may" that makes the whole team bigger is declined | 1 | 5 | |
 | 32 | Engines ("whenever you cast...") come after the cards that would feed them | 8 | 4 | |
@@ -339,3 +339,16 @@ Fix 14 had a hole and a wall that was too high.
   grows counts for more, the bar comes down turn by turn, and it is lower for a spell that draws a card or cascades, and when the mana has no other use.
 
 Code: `RemovalPatience`. Tests: `PodRemovalTest`.
+
+### 24. First the kill, then the rest
+
+Three gaps in fix 1, all of them the kind of thing a table talks about afterwards.
+
+- **Tapped before combat** (game 1000, turn 28): Celthric's 11/12 flyer could kill Sutlin, who was at 10 without a flyer, while another creature killed Mirelle. He paid {W} and tapped it
+  for a +1/+1 counter instead. Sutlin lived and killed two turns later. Now a creature needed for a kill is not tapped before the attack, nor is one that has a free hit, for a
+  counter, some life or a scry.
+- **The wrong one of two** (game 1000, turn 30): Sutlin, at 10 life, kills Garrick over a grudge and leaves Celthric with his 13/14 flyer. She is dead a turn later. Now a kill that keeps the AI alive
+  comes first; grudges decide between equals.
+- **Wiping a won game** (game 1013, turn 37): last opponent at 6 life, five attackers, almost no blocks. Augusta casts Cleansing Nova first. Now the wipe waits until after the attack.
+
+Code: `KillFirst`, `SureKill`. Tests: `PodAttackTest`.

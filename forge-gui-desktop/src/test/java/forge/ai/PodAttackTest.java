@@ -1,10 +1,12 @@
 package forge.ai;
 
+import forge.game.ability.ApiType;
 import forge.game.card.Card;
 import forge.game.card.CounterEnumType;
 import forge.game.combat.Combat;
 import forge.game.combat.CombatUtil;
 import forge.game.phase.PhaseType;
+import forge.game.spellability.SpellAbility;
 import org.testng.AssertJUnit;
 import org.testng.annotations.Test;
 
@@ -174,6 +176,79 @@ public class PodAttackTest extends PodTest {
             ready("Hill Giant", c).setTapped(true);
             playTheTurn();
             AssertJUnit.assertEquals("at " + life, life == 40, b.getLife() + c.getLife() < 80);
+        }
+    }
+
+    // ---- the kill comes first
+
+    @Test(timeOut = LONG)
+    public void theKillerIsNotTappedForACounter() {
+        // from a real game: an 11/12 flyer paid {W},{T} for a +1/+1 counter, next to a player at ten life without a flyer
+        for (final boolean search : new boolean[]{false, true}) {
+            pod("Pod Balanced", search);
+            lands(ai, 2, "Plains");
+            final Card falconer = ready("Abzan Falconer", ai);
+            falconer.setCounters(CounterEnumType.P1P1, 9);
+            ready("Hill Giant", ai);
+            a.setLife(10, null);
+            b.setLife(3, null);
+            ready("Craw Wurm", a);
+            final SpellAbility outlast = falconer.getSpellAbilities().stream().filter(s -> s.getApi() == ApiType.PutCounter).findFirst().orElseThrow();
+            outlast.setActivatingPlayer(ai);
+            AssertJUnit.assertTrue(KillFirst.canWait(ai, outlast));
+            playTheTurn();
+            AssertJUnit.assertTrue(a.hasLost());
+            AssertJUnit.assertTrue(b.hasLost());
+        }
+    }
+
+    @Test(timeOut = LONG)
+    public void whoeverWouldKillTheAiGoesFirst() {
+        // from a real game: two players to choose from, and the one with the 13/14 flyer was left alive
+        for (final boolean flyerAtA : new boolean[]{true, false}) {
+            pod("Pod Balanced", false);
+            ai.setLife(10, null);
+            for (int i = 0; i < 4; i++) {
+                ready("Craw Wurm", ai);
+            }
+            a.setLife(20, null);
+            b.setLife(20, null);
+            ready("Shivan Dragon", flyerAtA ? a : b).setTapped(true);
+            final Card big = findCardWithName(game, "Shivan Dragon");
+            big.setCounters(CounterEnumType.P1P1, 8);
+            ready("Craw Wurm", flyerAtA ? b : a).setTapped(true);
+            for (int i = 0; i < 5; i++) {
+                addCard("Gilded Lotus", flyerAtA ? b : a);
+                ready("Wall of Stone", flyerAtA ? b : a).setTapped(true);
+            }
+            playTheTurn();
+            AssertJUnit.assertTrue((flyerAtA ? a : b).hasLost());
+        }
+    }
+
+    @Test(timeOut = LONG)
+    public void theWinningBoardIsNotWiped() {
+        // from a real game: Cleansing Nova with 22 power ready and the last opponent at six
+        for (final boolean search : new boolean[]{false, true}) {
+            pod("Pod Balanced", search);
+            b.concede();
+            c.concede();
+            game.getAction().checkGameOverCondition();
+            lands(ai, 5, "Plains");
+            for (int i = 0; i < 4; i++) {
+                ready("Air Elemental", ai);
+            }
+            a.setLife(6, null);
+            ready("Craw Wurm", a);
+            ready("Craw Wurm", a);
+            for (int i = 0; i < 5; i++) {
+                ready("Shivan Dragon", a).setTapped(true);
+            }
+            final SpellAbility wipe = inHand("Day of Judgment").getFirstSpellAbility();
+            wipe.setActivatingPlayer(ai);
+            AssertJUnit.assertTrue(KillFirst.canWait(ai, wipe));
+            playTheTurn();
+            AssertJUnit.assertTrue(a.hasLost());
         }
     }
 }

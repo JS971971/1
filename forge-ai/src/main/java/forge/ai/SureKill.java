@@ -46,13 +46,18 @@ final class SureKill {
      * that do it. Empty in a duel, where the ordinary assault check says the same.
      */
     static List<Plan> find(final Player ai, final Combat combat) {
+        return ai.getOpponents().size() < 2 ? new ArrayList<>() : find(ai, combat, null);
+    }
+
+    /** The same without one of the AI's creatures, and for any number of opponents. */
+    static List<Plan> find(final Player ai, final Combat combat, final Card without) {
         final List<Plan> plans = new ArrayList<>();
-        if (ai.getOpponents().size() < 2 || ai.cantWin()) {
+        if (ai.cantWin()) {
             return plans;
         }
         final List<Card> free = new ArrayList<>();
         for (final Card c : ai.getCreaturesInPlay()) {
-            if (!combat.isAttacking(c) && c.getNetCombatDamage() > 0 && !AiAttackController.isLostByAttacking(c)) {
+            if (c != without && !combat.isAttacking(c) && c.getNetCombatDamage() > 0 && !AiAttackController.isLostByAttacking(c)) {
                 free.add(c);
             }
         }
@@ -71,7 +76,10 @@ final class SureKill {
                 if (attackers == null || isSuicide(ai, opp, done, attackers)) {
                     continue;
                 }
-                final int threat = ComputerUtil.evaluateBoardPosition(ai, opp) + TablePolitics.attackBonus(ai, opp);
+                int threat = ComputerUtil.evaluateBoardPosition(ai, opp) + TablePolitics.attackBonus(ai, opp);
+                if (survives(ai, opp, done, attackers)) {
+                    threat += STAYS_ALIVE; // whoever would have killed the AI goes first, whatever grudges there are
+                }
                 if (threat > bestThreat) {
                     bestThreat = threat;
                     best = new Plan(opp, attackers);
@@ -86,6 +94,26 @@ final class SureKill {
             room -= best.attackers.size();
         }
         return plans;
+    }
+
+    private static final int STAYS_ALIVE = 100000;
+
+    /** Whether the AI outlives the next round of attacks when this one is gone and its attackers are tapped. */
+    private static boolean survives(final Player ai, final Player target, final Set<Player> dead, final List<Card> attackers) {
+        final List<Player> others = new ArrayList<>(ai.getOpponents());
+        others.remove(target);
+        others.removeAll(dead);
+        return others.isEmpty() || !isDead(ai, tappedOf(attackers), others);
+    }
+
+    private static CardCollection tappedOf(final List<Card> attackers) {
+        final CardCollection tapped = new CardCollection();
+        for (final Card c : attackers) {
+            if (!c.hasKeyword(Keyword.VIGILANCE)) {
+                tapped.add(c);
+            }
+        }
+        return tapped;
     }
 
     /** Without the creatures that have to attack somebody else (a goaded one, say). */
@@ -118,13 +146,7 @@ final class SureKill {
         if (others.isEmpty()) {
             return false;
         }
-        final CardCollection tapped = new CardCollection();
-        for (final Card c : attackers) {
-            if (!c.hasKeyword(Keyword.VIGILANCE)) {
-                tapped.add(c);
-            }
-        }
-        return isDead(ai, tapped, others) && !isDead(ai, null, others);
+        return isDead(ai, tappedOf(attackers), others) && !isDead(ai, null, others);
     }
 
     private static boolean isDead(final Player ai, final CardCollection tapped, final List<Player> others) {

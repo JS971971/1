@@ -1179,6 +1179,12 @@ public class AiController {
             return AiPlayDecision.DoesntImpactCombat; // +X/+X for a creature that is tapped and not in the fight
         }
 
+        if (KillFirst.canWait(player, sa)) {
+            sa.resetTargets();
+            VetoLog.refused(player, sa, "attack-first", "heuristic");
+            return AiPlayDecision.WaitForMain2;
+        }
+
         if (DyingPlayers.isWasted(player, sa, null)) {
             sa.resetTargets();
             VetoLog.refused(player, sa, "target-dies-anyway", "heuristic");

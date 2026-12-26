@@ -11,6 +11,7 @@ import java.util.regex.Pattern;
 
 import forge.ai.DyingPlayers;
 import forge.ai.ComputerUtil;
+import forge.ai.KillFirst;
 import forge.ai.NamedDiscard;
 import forge.ai.RemovalPatience;
 import forge.game.Game;
@@ -176,6 +177,9 @@ public final class ComboGuard {
         final String burn = LegalityGuard.wastedBurn(ai, sa, aim);
         if (burn != null) {
             return burn;
+        }
+        if (KillFirst.canWait(ai, sa)) {
+            return "attack-first";
         }
         if (DyingPlayers.isWasted(ai, sa, aim == null ? null : List.of(aim))) {
             return "target-dies-anyway";
