@@ -673,6 +673,7 @@ public class ComputerUtilAbility {
             }
 
             if (source != null) {
+                p += ManaPriority.rampBonus(ai, sa) + ManaPriority.commanderBonus(ai, sa);
                 // puts creatures in front of spells
                 if (source.isCreature()) {
                     p += 1;

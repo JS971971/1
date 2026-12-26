@@ -926,6 +926,22 @@ public class AiController {
         return bestSA;
     }
 
+    /** Whether the card logic would cast the permanent if it were the second main phase now. */
+    boolean wouldCastAfterCombat(final SpellAbility spell) {
+        final String key = game.getTimestamp() + "/" + castKey(spell);
+        if (!key.equals(lateCastKey)) {
+            lateCastKey = key;
+            lateCast = false; // for a question asked from inside this one
+            final SpellAbility preview = spell.copy(player);
+            preview.putParam("AIIgnoreMain2Preference", "True");
+            lateCast = canPlaySa(preview) == AiPlayDecision.WillPlay;
+        }
+        return lateCast;
+    }
+
+    private String lateCastKey;
+    private boolean lateCast;
+
     public SpellAbility predictSpellToCastInMain2(ApiType exceptSA) {
         return predictSpellToCastInMain2(exceptSA, true);
     }
@@ -3883,6 +3899,10 @@ public class AiController {
                         if (extrasOut != null && isLegalDiscovery(sa, opinion)) {
                             extrasOut.add(sa);
                         }
+                        continue;
+                    }
+
+                    if (ManaPriority.takesTheManaForSomethingBetter(this, sa)) {
                         continue;
                     }
 

@@ -20,8 +20,8 @@ happens times how dumb it looks at the table (1-5). "Seen" counts the six games;
 | # | Mistake | Seen | Dumb | Status |
 |---|---|---|---|---|
 | 1 | A player who is dead on the board is not finished off | 5 | 5 | fixed (1) |
-| 2 | Main phase 1 spends the mana on a sink (class levels with no creatures, a curse, Chaos Wand) while the creature or commander waits | 13 | 4 | |
-| 3 | The commander stays in the command zone although it can be paid | 11 | 4 | |
+| 2 | Main phase 1 spends the mana on a sink (class levels with no creatures, a curse, Chaos Wand) while the creature or commander waits | 13 | 4 | fixed (11) |
+| 3 | The commander stays in the command zone although it can be paid | 11 | 4 | fixed (11) |
 | 4 | Board wipes: judged by the next seat only, never for -X/-X, cast before combat, Disk never cast | 9 | 5 | fixed (4) |
 | 5 | The player with the least life is dogpiled, the leader is left alone (politics) | 6 | 3 | |
 | 6 | Everybody attacks, nobody stays home, for a few points of damage | 9 | 3 | |
@@ -29,7 +29,7 @@ happens times how dumb it looks at the table (1-5). "Seen" counts the six games;
 | 8 | Instants cast in the own upkeep because some trigger is on the stack | 5 | 4 | fixed (8) |
 | 9 | "Choose an opponent" gifts always go to the first player listed | 7 | 4 | fixed (10) |
 | 10 | Removal on a commander that comes straight back | 6 | 4 | |
-| 11 | Ramp rots in hand while the player is short on mana | 5 | 4 | |
+| 11 | Ramp rots in hand while the player is short on mana | 5 | 4 | fixed (11) |
 | 12 | A creature whose enter trigger the AI does not know can never be cast (Kardur) | 5 turns | 5 | fixed (9) |
 | 13 | "Attach to target creature" triggers equip the worst creature (64 equipment cards) | 3 | 5 | fixed (6) |
 | 14 | Premium removal on the first 2/2 of the game | 2 | 4 | |
@@ -154,3 +154,18 @@ Code: `AiController.isUnknownRatherThanBad`. Tests: `PodSpellTest`.
   a player the AI has promised to leave alone.
 
 Code: `ChoosePlayerAi`. Tests: `PodSpellTest.aGiftGoesToWhoeverIsTheLeastDanger`.
+
+### 11. The mana of a turn goes to the best thing it can buy
+
+**Seen:** the most frequent mistake of all. Creatures wait for the second main phase, so in the first one the AI only chose among what does not:
+class levels, curses, a Chaos Wand, a creature dashed for three damage. That took the mana. 13 turns in six games, and on 11 turns more
+the commander stayed in the command zone for something smaller.
+
+- Before (game 100, turn 18): Mirelle, no creature in play and hit every turn, pays five mana for two levels of Barbarian Class, "creatures you control
+  have haste". Her commander and a 4/4 were castable.
+- After: a play that does nothing for this turn's combat has to leave the mana for the best permanent that is waiting (creature, commander, planeswalker, a Disk,
+  a mana rock when mana is short), or wait itself. A class level that only helps creatures is not bought without any.
+- The commander comes before any old creature of the same size, less so with every recast. Ramp comes first while the hand cannot be cast, more so
+  without a land in hand (game 201: Thought Vessel held for 26 turns on three lands).
+
+Code: `ManaPriority`, `ClassLevelUpAi`. Tests: `PodManaTest`.

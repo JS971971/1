@@ -1,5 +1,6 @@
 package forge.ai;
 
+import forge.game.card.Card;
 import forge.game.zone.ZoneType;
 import org.testng.AssertJUnit;
 import org.testng.annotations.Test;
@@ -41,5 +42,58 @@ public class PodManaTest extends PodTest {
         playTheTurn();
         AssertJUnit.assertTrue("five mana are enough for the Engineer", onBattlefield("Thopter Engineer"));
         AssertJUnit.assertTrue("so the Temple costs nothing", onBattlefield("Temple of Epiphany"));
+    }
+
+    // ---- what the mana is for
+
+    @Test(timeOut = LONG)
+    public void aCreatureComesBeforeAClassLevelForCreatures() {
+        // from a real game: five mana for two levels, no creature in play and two in hand, and seven damage every turn
+        for (final boolean flatMonteCarlo : new boolean[]{false, true}) {
+            pod("Pod Balanced", flatMonteCarlo);
+            lands(ai, 3, "Mountain", "Forest");
+            addCard("Barbarian Class", ai);
+            inHand("Craw Wurm");
+            ready("Hill Giant", a);
+            playTheTurn();
+            AssertJUnit.assertTrue("a 6/4 or haste for nobody", onBattlefield("Craw Wurm"));
+        }
+    }
+
+    @Test(timeOut = LONG)
+    public void theBigCreatureIsNotGivenUpForAWand() {
+        for (final boolean flatMonteCarlo : new boolean[]{false, true}) {
+            pod("Pod Balanced", flatMonteCarlo);
+            lands(ai, 3, "Mountain", "Forest");
+            addCard("Chaos Wand", ai);
+            inHand("Craw Wurm");
+            playTheTurn();
+            AssertJUnit.assertTrue("six mana, and the Wand takes four of them", onBattlefield("Craw Wurm"));
+        }
+    }
+
+    @Test(timeOut = LONG)
+    public void rampComesFirstWhenTheHandCannotBeCast() {
+        // from a real game: Thought Vessel held from turn 7 to turn 33, on three lands
+        pod("Pod Balanced", false);
+        lands(ai, 3, "Forest");
+        final Card cultivate = inHand("Cultivate");
+        inHand("Trained Armodon");
+        inHand("Craw Wurm");
+        inHand("Colossal Dreadmaw");
+        playTheTurn();
+        AssertJUnit.assertFalse("three lands, two six drops and no land in hand", cultivate.isInZone(ZoneType.Hand));
+    }
+
+    @Test(timeOut = LONG)
+    public void theCommanderComesBeforeAnyOldCreature() {
+        pod("Pod Balanced", false);
+        lands(ai, 6, "Forest");
+        final Card commander = addCardToZone("Rampaging Baloths", ai, ZoneType.Command);
+        commander.setCommander(true);
+        ai.addCommander(commander);
+        inHand("Craw Wurm");
+        playTheTurn();
+        AssertJUnit.assertTrue("six mana for one of the two", onBattlefield("Rampaging Baloths"));
     }
 }
