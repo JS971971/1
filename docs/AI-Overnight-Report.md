@@ -24,7 +24,7 @@ happens times how dumb it looks at the table (1-5). "Seen" counts the six games;
 | 3 | The commander stays in the command zone although it can be paid | 11 | 4 | fixed (11) |
 | 4 | Board wipes: judged by the next seat only, never for -X/-X, cast before combat, Disk never cast | 9 | 5 | fixed (4) |
 | 5 | The player with the least life is dogpiled, the leader is left alone (politics) | 6 | 3 | fixed (16) |
-| 6 | Everybody attacks, nobody stays home, for a few points of damage | 9 | 3 | |
+| 6 | Everybody attacks, nobody stays home, for a few points of damage | 9 | 3 | fixed (17) |
 | 7 | "Choose three, may repeat" spells (the Confluences) can never be cast | 9 turns | 5 | fixed (7) |
 | 8 | Instants cast in the own upkeep because some trigger is on the stack | 5 | 4 | fixed (8) |
 | 9 | "Choose an opponent" gifts always go to the first player listed | 7 | 4 | fixed (10) |
@@ -237,3 +237,16 @@ he had been a point below the others early on. Sutlin, who won the game with eve
 - Unchanged: a player who can be finished is finished, and the characters keep their tastes and grudges.
 
 Code: `AiAttackController.choosePreferredDefenderPlayer`, `TablePolitics.bonus`. Tests: `PodPoliticsTest`.
+
+### 17. Damage dealt is weighed against damage invited
+
+**Seen:** 9 turns in six games. Nobody stayed home for a few points of damage, whatever the character.
+
+- Before (game 108, turn 32): Sutlin, the careful one, attacks for 9 with everything, his 1/4 deathtouch commander included. Garrick takes 24
+  off him in return and he is out five turns later.
+- Why: an AI whose deck costs 3 mana on average or less counts as aggressive and only keeps blockers when it would *die* otherwise. The average
+  was cut to a whole number, so 3.84 counted as 3, and 150 of the 184 Commander precons were "aggressive".
+- After: with several opponents only the aggressive character plays like that. The others compare what an attacker deals with what it
+  would have stopped, and count a third of what the second and third opponent could add. A flyer nobody can block still attacks.
+
+Code: `AiAttackController.notNeededAsBlockers`, `ComputerUtil.predictNextCombatsRemainingLife`. Tests: `PodAttackTest`.

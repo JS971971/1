@@ -902,7 +902,11 @@ public class AiAttackController {
             if (ai.getController().isAI()) {
                 PlayerControllerAi aic = ((PlayerControllerAi) ai.getController());
                 pilotsNonAggroDeck = aic.pilotsNonAggroDeck();
-                playAggro = !pilotsNonAggroDeck || aic.getAi().getBoolProperty(AiProps.PLAY_AGGRO);
+                final boolean aggressive = aic.getAi().getBoolProperty(AiProps.PLAY_AGGRO);
+                // with several opponents the damage an attack deals is a third of a win, and the damage it invites is all the AI's:
+                // only somebody who likes it that way leaves the door open for a few points, whatever the curve of the deck
+                pilotsNonAggroDeck |= !aggressive && TableView.isMultiplayer(ai);
+                playAggro = !pilotsNonAggroDeck || aggressive;
             }
             // TODO make switchable via AI property
             int thresholdMod = 0;

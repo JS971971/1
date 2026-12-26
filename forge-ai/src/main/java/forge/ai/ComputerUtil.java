@@ -23,6 +23,7 @@ import forge.ai.AiCardMemory.MemorySet;
 import forge.ai.ability.ProtectAi;
 import forge.ai.ability.SacrificeWorth;
 import forge.ai.ability.TokenAi;
+import forge.ai.politics.TablePolitics;
 import forge.ai.simulation.ElfLoop;
 import forge.ai.simulation.LandfallGuard;
 import forge.ai.simulation.OpeningHand;
@@ -3841,6 +3842,9 @@ public class ComputerUtil {
         return level;
     }
 
+    /** Percent of what the other opponents could do on top of the most dangerous one. */
+    private static final int OTHERS_JOIN_IN = 35;
+
     public static int predictNextCombatsRemainingLife(Player ai, boolean serious, boolean checkDiff, int payment, final CardCollection excludedBlockers) {
         return predictNextCombatsRemainingLife(ai, serious, checkDiff, payment, excludedBlockers, ai.getOpponents());
     }
@@ -3854,6 +3858,7 @@ public class ComputerUtil {
             return remainingLife;
         }
 
+        int lostToAll = 0;
         // TODO should also consider them as teams (with increased likelihood to be attacked by multiple if ai is biggest threat)
         // TODO worth it to sort by creature amount for chance to terminate earlier?
         for (Player opp: opps) {
@@ -3871,8 +3876,16 @@ public class ComputerUtil {
 
             if (checkDiff && !ai.cantLoseForZeroOrLessLife()) {
                 // find out the worst possible outcome
-                remainingLife = Math.min(ComputerUtilCombat.lifeThatWouldRemain(ai, combat), remainingLife);
+                final int left = ComputerUtilCombat.lifeThatWouldRemain(ai, combat);
+                if (!TablePolitics.isPartner(ai, opp)) {
+                    lostToAll += Math.max(0, ai.getLife() - left);
+                }
+                remainingLife = Math.min(left, remainingLife);
             }
+        }
+        if (checkDiff && remainingLife < ai.getLife()) {
+            // they will not all come for the AI, but at a table of four it is seldom just the one
+            remainingLife -= OTHERS_JOIN_IN * Math.max(0, lostToAll - (ai.getLife() - remainingLife)) / 100;
         }
         return remainingLife;
     }

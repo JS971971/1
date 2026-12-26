@@ -97,4 +97,32 @@ public class PodAttackTest extends PodTest {
         AssertJUnit.assertNotSame("and not the one who goaded it", a, combat.getDefenderByAttacker(goaded));
         AssertJUnit.assertTrue(CombatUtil.validateAttackers(combat));
     }
+
+    // ---- who stays home
+
+    @Test(timeOut = LONG)
+    public void theBestBlockerStaysHomeWhenItsAttackIsWorthLess() {
+        // from a real game: a 1/4 deathtouch commander attacked for one, turn after turn, and the answer was 24
+        for (final String style : new String[]{"Pod Controlling", "Pod Balanced", "Pod Leader Hunter"}) {
+            pod(style, false);
+            ai.setLife(39, null);
+            final Card rats = ready("Typhoid Rats", ai);
+            ready("Air Elemental", ai);
+            ready("Craw Wurm", a);
+            ready("Craw Wurm", a);
+            ready("Hill Giant", a);
+            playTheTurn();
+            AssertJUnit.assertFalse(style + ": one damage for six", rats.isTapped());
+            AssertJUnit.assertTrue(style + ": nobody can stop the Elemental", a.getLife() + b.getLife() + c.getLife() < 120);
+        }
+    }
+
+    @Test(timeOut = LONG)
+    public void nobodyStaysHomeAgainstNobody() {
+        pod("Pod Controlling", false);
+        ready("Typhoid Rats", ai);
+        ready("Air Elemental", ai);
+        playTheTurn();
+        AssertJUnit.assertEquals(115, a.getLife() + b.getLife() + c.getLife());
+    }
 }
