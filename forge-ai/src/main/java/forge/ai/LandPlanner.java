@@ -63,6 +63,14 @@ public final class LandPlanner {
     /** What a life point is worth in the score: a tenth of a cheap spell, so that it breaks a tie between equal plans. */
     static final double LIFE_COST = 12;
 
+    /**
+     * What one more mana is worth on turn 0, 1 and 2 even if the hand has no use for it: a tie between plans that cast the
+     * same spells goes to the one with its mana later, when there is more to spend it on. Far less than any spell.
+     */
+    private static final double[] SPARE_MANA = { 8, 14, 20 };
+    /** For a land that will still come in tapped after the planned turns: it costs a mana then, better now for free. */
+    private static final double TAPPED_LAND_LEFT = 30;
+
     private static final String[] TYPE_LETTERS = { "W", "U", "B", "R", "G", "C" };
     private static final byte[] TYPE_BITS = { ManaAtom.WHITE, ManaAtom.BLUE, ManaAtom.BLACK, ManaAtom.RED,
             ManaAtom.GREEN, ManaAtom.COLORLESS };
@@ -242,7 +250,16 @@ public final class LandPlanner {
                                      final List<Spell> spells, final double[] demand, final Predicate<Card> entersTapped,
                                      final List<Card> played, final int lifePaid) {
         if (turn >= HORIZON || rest.isEmpty()) {
-            return score(srcs, spells, demand);
+            double tempo = 0;
+            for (int t = 0; t < HORIZON; t++) {
+                tempo += SPARE_MANA[t] * availableOn(srcs, t).size();
+            }
+            for (final Card land : rest) {
+                if (entersTappedAfter(land, ai, played, entersTapped) && lifeToEnterUntapped(land) == 0) {
+                    tempo -= TAPPED_LAND_LEFT;
+                }
+            }
+            return score(srcs, spells, demand) + tempo;
         }
         double best = Double.NEGATIVE_INFINITY;
         final Set<String> seen = new HashSet<>();

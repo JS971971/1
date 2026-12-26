@@ -26,3 +26,14 @@ Branch `ai-overnight`, started from `proliferate-table-ai` (46ca68fc), because t
   player is not taken. The old all-out attack ignored that last point as well.
 
 Code: `SureKill`, `AiAttackController.declareAttackers`. Tests: `PodAttackTest`.
+
+### 2. Tapped lands come down when their mana is not needed
+
+**Seen:** the land planner compared only which spells get cast in the next three turns, so "tapped land now, for free" and "tapped
+land later, when it costs a mana" were the same to it.
+
+- Before (game 100, turn 3): Garrick opens on Shivan Reef with nothing to cast and keeps Temple of Epiphany, which then enters
+  tapped on the turn he wants to cast his commander.
+- After: the Temple is the first land. When the hand can use the mana right now, the untapped land still comes first.
+
+Code: `LandPlanner`. Tests: `PodManaTest`.
