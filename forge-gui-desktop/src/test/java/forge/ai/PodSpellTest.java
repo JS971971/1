@@ -1,5 +1,6 @@
 package forge.ai;
 
+import forge.ai.ability.ManaAi;
 import forge.game.ability.AbilityFactory;
 import forge.game.card.Card;
 import forge.game.phase.PhaseType;
@@ -136,5 +137,45 @@ public class PodSpellTest extends PodTest {
     public void whatWinsTheGameIsCountered() {
         AssertJUnit.assertTrue(isCountered("Craterhoof Behemoth", false));
         AssertJUnit.assertTrue(isCountered("Expropriate", false));
+    }
+
+    // ---- spells that answer a spell
+
+    @Test(timeOut = LONG)
+    public void aSpellThatAnswersASpellFindsItsTarget() {
+        // from a real game: chosen five times, refused five times for lack of a target, and the commander was gone
+        for (int i = 0; i < 6; i++) {
+            pod("Pod Balanced", i > 0);
+            lands(ai, 3, "Island");
+            final Card angel = ready("Baneslayer Angel", ai);
+            ready("Baneslayer Angel", b);
+            final Card reversal = inHand("Narset's Reversal");
+            final Card card = addCardToZone("Terminate", b, ZoneType.Hand);
+            game.getPhaseHandler().devModeSet(PhaseType.MAIN1, b);
+            game.getAction().checkStateEffects(true);
+            final SpellAbility sa = card.getFirstSpellAbility();
+            sa.setActivatingPlayer(b);
+            sa.getTargets().add(angel);
+            game.getStack().addAndUnfreeze(sa);
+            playUntilStackClear(game);
+            AssertJUnit.assertFalse("cast", reversal.isInZone(ZoneType.Hand));
+            AssertJUnit.assertTrue("and the angel lives", ai.getCreaturesInPlay().stream().anyMatch(c -> c.getName().equals("Baneslayer Angel")));
+        }
+    }
+
+    @Test(timeOut = LONG)
+    public void twoRitualsAndACopySpellComeToAnEnd() {
+        // is the ritual good for the copy spell, which is good for the other ritual, which is good for the copy spell...
+        pod("Pod Balanced", false);
+        lands(ai, 8, "Mountain");
+        for (int i = 0; i < 5; i++) {
+            addCardToZone("Forest", b, ZoneType.Hand);
+        }
+        final Card song = inHand("Rousing Refrain");
+        inHand("Teach by Example");
+        final SpellAbility sa = song.getFirstSpellAbility();
+        sa.setActivatingPlayer(ai);
+        game.getPhaseHandler().devModeSet(PhaseType.MAIN2, ai);
+        ManaAi.doManaRitualLogic(ai, sa, false); // must return at all
     }
 }

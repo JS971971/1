@@ -123,7 +123,11 @@ public final class WipeJudge {
         final Predicate<Card> goes = goes(part, amount);
         final CardCollection mine = new CardCollection();
         final CardCollection theirs = new CardCollection();
-        for (final Card c : CardLists.getValidCards(game.getCardsIn(ZoneType.Battlefield), valid, ai, host, part)) {
+        // "Sacrifice those tokens at the end of the turn" is a SacrificeAll as well, with certain cards instead of a kind of card
+        final Iterable<Card> hit = valid != null || !part.hasParam("Defined")
+                ? CardLists.getValidCards(game.getCardsIn(ZoneType.Battlefield), valid == null ? "Permanent" : valid, ai, host, part)
+                : CardLists.filter(AbilityUtils.getDefinedCards(host, part.getParam("Defined"), part), Card::isInPlay);
+        for (final Card c : hit) {
             if (c.isPhasedOut() || !goes.test(c)) {
                 continue;
             }

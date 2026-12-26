@@ -128,6 +128,22 @@ public class ManaAi extends SpellAbilityAi {
     
     // Dark Ritual and other similar instants/sorceries that add mana to mana pool
     public static boolean doManaRitualLogic(Player ai, SpellAbility sa, boolean fromTrigger) {
+        if (IN_RITUAL_CHECK.get() != null) {
+            // Is this ritual good for the copy spell, which is good for the other ritual, which is good for the copy spell...?
+            // Mana that only pays for more mana gets nothing done, and the question would never end.
+            return false;
+        }
+        IN_RITUAL_CHECK.set(Boolean.TRUE);
+        try {
+            return checkManaRitual(ai, sa, fromTrigger);
+        } finally {
+            IN_RITUAL_CHECK.remove();
+        }
+    }
+
+    private static final ThreadLocal<Boolean> IN_RITUAL_CHECK = new ThreadLocal<>();
+
+    private static boolean checkManaRitual(Player ai, SpellAbility sa, boolean fromTrigger) {
         final Card host = sa.getHostCard();
         final String logic = sa.getParamOrDefault("AILogic", "");
 

@@ -1,8 +1,10 @@
 package forge.ai;
 
+import forge.game.ability.AbilityFactory;
 import forge.game.card.Card;
 import forge.game.phase.PhaseType;
 import forge.game.player.Player;
+import forge.game.spellability.SpellAbility;
 import forge.game.zone.ZoneType;
 import org.testng.AssertJUnit;
 import org.testng.annotations.Test;
@@ -93,5 +95,16 @@ public class PodWipeTest extends PodTest {
         playUntilPhase(game, PhaseType.END_OF_TURN);
         AssertJUnit.assertFalse("the Wrath was cast", onBattlefield("Craw Wurm"));
         AssertJUnit.assertEquals("and the giants had nothing to lose", before - 6, a.getLife() + b.getLife() + c.getLife());
+    }
+
+    @Test(timeOut = LONG)
+    public void aSacrificeOfCertainCardsIsNoWipe() {
+        // "sacrifice those creatures at the end of the turn" names cards, not a kind of card: four of 24 games crashed on it
+        pod("Pod Balanced", false);
+        final Card host = ready("Bronze Bombshell", b);
+        ready("Serra Angel", c);
+        final SpellAbility sa = AbilityFactory.getAbility(host.getSVar("TrigSac"), host);
+        sa.setActivatingPlayer(ai);
+        AssertJUnit.assertNotNull(WipeJudge.decide(ai, sa));
     }
 }

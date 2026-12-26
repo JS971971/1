@@ -3083,8 +3083,24 @@ public class AiController {
             return null; // not planning to copy the spell and not marked as something the AI would respond to
         }
 
+        aimAtTheStack(chosenSa, top);
         ordinaryChoice = !pointlessPlays.contains(chosenSa == null ? null : castKey(chosenSa));
         return chosenSa;
+    }
+
+    /**
+     * A play that answers the spell on top of the stack (Narset's Reversal) and has lost its aim on the way: the search remembers the
+     * permanents and players a play was aimed at, not the spells, and without a target it would be refused when it is cast.
+     */
+    private void aimAtTheStack(final SpellAbility sa, final SpellAbility top) {
+        if (sa == null || top == null || !sa.usesTargeting() || !sa.getTargets().isEmpty() || sa.getMinTargets() != 1
+                || sa.getApi() != ApiType.CopySpellAbility && sa.getApi() != ApiType.Counter && sa.getApi() != ApiType.ChangeTargets
+                || sa.getApi() != ApiType.CopySpellAbility && !top.getActivatingPlayer().isOpponentOf(player)) {
+            return;
+        }
+        if (sa.canTargetSpellAbility(top)) {
+            sa.getTargets().add(top);
+        }
     }
 
     private SpellAbility chooseSpellAbilityToPlayFromList(final List<SpellAbility> all, boolean skipCounter) {
