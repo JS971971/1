@@ -739,6 +739,9 @@ public class ComputerUtilCard {
 
         if (c.getController().isOpponentOf(ai)) {
             value += ComputerUtil.evaluateBoardPosition(ai, c.getController()) / 4;
+            if (DyingPlayers.contains(ai, c.getController())) {
+                value /= 10; // it goes with its controller when the AI attacks
+            }
         }
         return value;
     }

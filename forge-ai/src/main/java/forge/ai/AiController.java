@@ -509,6 +509,38 @@ public class AiController {
         return names;
     }
 
+    private Set<Player> dyingPlayers = Set.of();
+    private String dyingKey;
+
+    /** The opponents the AI can finish with the attack of this turn, see {@link DyingPlayers}. */
+    Set<Player> getDyingPlayers() {
+        final PhaseHandler ph = game.getPhaseHandler();
+        if (game.isSimulationCopy() || !ph.isPlayerTurn(player) || player.getOpponents().size() < 2
+                || ph.getPhase().isBefore(PhaseType.MAIN1) || ph.getPhase().isAfter(PhaseType.COMBAT_DECLARE_BLOCKERS)) {
+            return Set.of();
+        }
+        if (ph.getPhase().isAfter(PhaseType.COMBAT_BEGIN)) {
+            // the attack is on its way: as it was planned, or not at all
+            final Set<Player> attacked = new HashSet<>(dyingPlayers);
+            attacked.removeIf(p -> dyingKey == null || !dyingKey.startsWith(ph.getTurn() + "/") || game.getCombat() == null
+                    || game.getCombat().getAttackersOf(p).isEmpty()
+                    || ph.is(PhaseType.COMBAT_DECLARE_BLOCKERS) && ComputerUtilCombat.lifeThatWouldRemain(p, game.getCombat()) > 0);
+            return attacked;
+        }
+        final StringBuilder key = new StringBuilder().append(ph.getTurn());
+        for (final Player p : game.getPlayers()) {
+            key.append('/').append(p.getLife());
+            for (final Card c : p.getCreaturesInPlay()) {
+                key.append(c.isTapped() ? '-' : '+').append(c.getId()).append(':').append(c.getNetCombatDamage());
+            }
+        }
+        if (!key.toString().equals(dyingKey)) {
+            dyingKey = key.toString();
+            dyingPlayers = DyingPlayers.find(player);
+        }
+        return dyingPlayers;
+    }
+
     /** What goes down with a board wipe the AI holds back for its second main phase, and the turn it was planned. */
     private final Set<Integer> plannedToDie = new HashSet<>();
     private int wipeTurn = -1;
@@ -1145,6 +1177,12 @@ public class AiController {
             sa.resetTargets();
             VetoLog.refused(player, sa, "pump-outside-combat", "heuristic");
             return AiPlayDecision.DoesntImpactCombat; // +X/+X for a creature that is tapped and not in the fight
+        }
+
+        if (DyingPlayers.isWasted(player, sa, null)) {
+            sa.resetTargets();
+            VetoLog.refused(player, sa, "target-dies-anyway", "heuristic");
+            return AiPlayDecision.AnotherTime; // its controller will be out of the game after the attack
         }
 
         if (ActivationGuard.badBounce(player, sa) != null) {

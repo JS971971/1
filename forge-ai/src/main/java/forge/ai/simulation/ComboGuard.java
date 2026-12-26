@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import forge.ai.DyingPlayers;
 import forge.ai.ComputerUtil;
 import forge.ai.NamedDiscard;
 import forge.game.Game;
@@ -174,6 +175,9 @@ public final class ComboGuard {
         final String burn = LegalityGuard.wastedBurn(ai, sa, aim);
         if (burn != null) {
             return burn;
+        }
+        if (DyingPlayers.isWasted(ai, sa, aim == null ? null : List.of(aim))) {
+            return "target-dies-anyway";
         }
         final String idleSpell = ActivationGuard.spellProblem(ai, sa);
         if (idleSpell != null) {

@@ -34,7 +34,7 @@ happens times how dumb it looks at the table (1-5). "Seen" counts the six games;
 | 13 | "Attach to target creature" triggers equip the worst creature (64 equipment cards) | 3 | 5 | fixed (6) |
 | 14 | Premium removal on the first 2/2 of the game | 2 | 4 | |
 | 15 | Politics: a truce partner is robbed, truces broken for 2 damage, revenge threatened while dying, wipes not resented | 14 | 3-5 | |
-| 16 | Removal on a player who dies this turn anyway | 2 | 5 | |
+| 16 | Removal on a player who dies this turn anyway | 2 | 5 | fixed (13) |
 | 17 | Lands discarded while short on lands | 1 | 4 | |
 | 18 | Lethal commander damage is not blocked (found in the code) | 0 | 5 | fixed (5) |
 | 19 | Killing something that punishes the killer | 2 | 4 | |
@@ -182,3 +182,15 @@ and neither did the search: a commander sent away looked as gone as any other cr
   an opponent's commander in the command zone is not lost.
 
 Code: `CommanderReturn`, `ComputerUtilCard.evaluateRemovalTargetPriority`, `TableView.adjust`. Tests: `PodRemovalTest`.
+
+### 13. Nothing is spent on a player who dies this turn
+
+**Seen:** the most costly single turn in the logs.
+
+- Before (game 209, turn 39): Mirelle is at 3 life with everything tapped, and Augusta has three 1/1 flyers ready. First she destroys an
+  enchantment and an equipment of Mirelle's, six mana and two cards, then she kills her. Next turn the last opponent plays the
+  enchantment that wins him the game, and she has nothing left for it.
+- After: from her first main phase until blocks, the permanents of a player who is certain to die are the last choice for removal, theft,
+  tapping and the like. When nothing else is worth it, the spell is kept. The search follows the same rule.
+
+Code: `DyingPlayers`, `AiController.getDyingPlayers`. Tests: `PodRemovalTest`.

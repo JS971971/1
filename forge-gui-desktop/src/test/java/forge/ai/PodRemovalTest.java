@@ -2,6 +2,7 @@ package forge.ai;
 
 import forge.game.card.Card;
 import forge.game.player.Player;
+import forge.game.zone.ZoneType;
 import org.testng.AssertJUnit;
 import org.testng.annotations.Test;
 
@@ -55,5 +56,54 @@ public class PodRemovalTest extends PodTest {
         inHand("Banishing Light");
         playTheTurn();
         AssertJUnit.assertFalse("two more hits are lethal", onBattlefield("Baneslayer Angel"));
+    }
+
+    // ---- somebody who dies this turn
+
+    @Test(timeOut = LONG)
+    public void removalIsNotSpentOnAPlayerWhoDiesThisTurn() {
+        // from a real game: two removal spells on a player at three life, then the kill, and nothing left for the last opponent
+        pod("Pod Balanced", false);
+        lands(ai, 4, "Forest");
+        for (int i = 0; i < 3; i++) {
+            ready("Suntail Hawk", ai);
+        }
+        b.setLife(3, null);
+        addCard("Glorious Anthem", c);
+        addCard("Gilded Lotus", b);
+        inHand("Naturalize");
+        playTheTurn();
+        AssertJUnit.assertTrue("the birds are enough", b.hasLost());
+        AssertJUnit.assertFalse("and the spell is for somebody who is still there", onBattlefield("Glorious Anthem"));
+    }
+
+    @Test(timeOut = LONG)
+    public void removalWaitsWhenOnlyTheDyingPlayerHasSomething() {
+        pod("Pod Balanced", false);
+        lands(ai, 4, "Forest");
+        for (int i = 0; i < 3; i++) {
+            ready("Suntail Hawk", ai);
+        }
+        b.setLife(3, null);
+        addCard("Gilded Lotus", b);
+        final Card spell = inHand("Naturalize");
+        playTheTurn();
+        AssertJUnit.assertTrue(b.hasLost());
+        AssertJUnit.assertTrue("nothing to use it on", spell.isInZone(ZoneType.Hand));
+    }
+
+    @Test(timeOut = LONG)
+    public void theSearchKeepsItToo() {
+        pod("Pod Balanced", true);
+        lands(ai, 4, "Forest");
+        for (int i = 0; i < 3; i++) {
+            ready("Suntail Hawk", ai);
+        }
+        b.setLife(3, null);
+        addCard("Gilded Lotus", b);
+        final Card spell = inHand("Naturalize");
+        playTheTurn();
+        AssertJUnit.assertTrue(b.hasLost());
+        AssertJUnit.assertTrue("nothing to use it on", spell.isInZone(ZoneType.Hand));
     }
 }
