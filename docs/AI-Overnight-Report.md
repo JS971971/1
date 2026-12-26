@@ -12,6 +12,34 @@ Branch `ai-overnight`, started from `proliferate-table-ai` (46ca68fc), because t
 - **The test machine is far slower than a gaming PC.** The search gets a time budget, so it plays fewer samples per decision here.
   Fixes are therefore made in the logic everybody uses, not by tuning the search.
 
+## What was found, ranked
+
+Six reviewers read six baseline games turn by turn, one topic each, and traced every finding to the code. The rank is how often it
+happens times how dumb it looks at the table (1-5). "Seen" counts the six games; several causes hit far more cards than were seen.
+
+| # | Mistake | Seen | Dumb | Status |
+|---|---|---|---|---|
+| 1 | A player who is dead on the board is not finished off | 5 | 5 | fixed (1) |
+| 2 | Main phase 1 spends the mana on a sink (class levels with no creatures, a curse, Chaos Wand) while the creature or commander waits | 13 | 4 | |
+| 3 | The commander stays in the command zone although it can be paid | 11 | 4 | |
+| 4 | Board wipes: judged by the next seat only, never for -X/-X, cast before combat, Disk never cast | 9 | 5 | fixed (4) |
+| 5 | The player with the least life is dogpiled, the leader is left alone (politics) | 6 | 3 | |
+| 6 | Everybody attacks, nobody stays home, for a few points of damage | 9 | 3 | |
+| 7 | "Choose three, may repeat" spells (the Confluences) can never be cast | 9 turns | 5 | |
+| 8 | Instants cast in the own upkeep because some trigger is on the stack | 5 | 4 | |
+| 9 | "Choose an opponent" gifts always go to the first player listed | 7 | 4 | |
+| 10 | Removal on a commander that comes straight back | 6 | 4 | |
+| 11 | Ramp rots in hand while the player is short on mana | 5 | 4 | |
+| 12 | A creature whose enter trigger the AI does not know can never be cast (Kardur) | 5 turns | 5 | |
+| 13 | "Attach to target creature" triggers equip the worst creature (64 equipment cards) | 3 | 5 | |
+| 14 | Premium removal on the first 2/2 of the game | 2 | 4 | |
+| 15 | Politics: a truce partner is robbed, truces broken for 2 damage, revenge threatened while dying, wipes not resented | 14 | 3-5 | |
+| 16 | Removal on a player who dies this turn anyway | 2 | 5 | |
+| 17 | Lands discarded while short on lands | 1 | 4 | |
+| 18 | Lethal commander damage is not blocked (found in the code) | 0 | 5 | |
+| 19 | Killing something that punishes the killer | 2 | 4 | |
+| 20 | Whole attack called off because of one goaded creature | 12 | 4 | fixed (3) |
+
 ## Fixes
 
 ### 1. Finishing a player who is dead on the board
@@ -47,3 +75,20 @@ plan. The AI then threw the plan away and attacked with the forced creature only
 - After: the forced creature attacks, where the plan wanted it if that is legal, and everybody else attacks as planned.
 
 Code: `AiController.repairAttack`. Tests: `PodAttackTest.aGoadedCreatureDoesNotCallOffTheAttackOfTheOthers`.
+
+### 4. Board wipes are judged for the whole table
+
+**Seen:** the AI hardly ever wiped when it should not. It simply could not use the wipes it held.
+
+- Before: the rule for "destroy all" had a loop over the opponents that always ended with the first one, so a Wrath depended on
+  whoever sits next: no creatures there meant no Wrath, whatever the other two had. "Damage all" looked only at the player with the least life,
+  "-X/-X to all" was taken for a pump of the AI's own team, and an X paid in life was never chosen.
+  - Game 108: Augusta holds Nevinyrral's Disk for 32 turns and Toxic Deluge at the end, and dies to ten 7/7s with both in hand.
+  - Game 208, turn 28: Garrick wipes the board before combat, thirteen untapped creatures of his own included.
+- After: one judge for destroy, damage, -X/-X, sacrifice and bounce adds up what everybody loses, with the leader and grudges counting
+  for more, and asks how close the AI is to being run over. X is the size that pays best. A Disk is cast for the wipe it promises.
+  Instants wait for the attack or the end step before the AI's turn.
+- Creatures that go down with their own side's wipe attack first, at somebody who cannot block them, and the wipe follows after combat.
+- One 1/1 or a bear per player is no reason to wipe any more, and the player who is ahead keeps the card.
+
+Code: `WipeJudge` and the five `...AllAi` classes. Tests: `PodWipeTest`.

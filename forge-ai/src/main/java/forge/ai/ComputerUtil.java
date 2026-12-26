@@ -1407,6 +1407,11 @@ public class ComputerUtil {
             }
         }
 
+        // the answer to a board that is getting out of hand goes before whatever else the mana could buy (Nevinyrral's Disk)
+        if (WipeJudge.promise(ai, card) > 0) {
+            return true;
+        }
+
         // a landfall permanent goes before the land drop that triggers it (Admonition Angel): the second main phase is too late
         if (ai.getGame().getPhaseHandler().is(PhaseType.MAIN1, ai) && LandfallGuard.kind(card) == LandfallGuard.Kind.VALUE) {
             final CardCollection lands = ComputerUtilAbility.getAvailableLandsToPlay(ai.getGame(), ai);

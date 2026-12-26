@@ -3,6 +3,7 @@ package forge.ai.simulation;
 import forge.ai.PlayerControllerAi;
 import forge.ai.AiController;
 import forge.ai.AiProps;
+import forge.ai.WipeJudge;
 import forge.ai.politics.TablePolitics;
 import forge.game.Game;
 import forge.game.card.Card;
@@ -169,6 +170,12 @@ public final class TableView {
             final double start = Math.max(1, opp.getStartingLife());
             final double missing = Math.max(0, Math.min(start, start - opp.getLife()));
             adj += aggression * style.attention(opp) * LIFE_PRESSURE * missing * (1 + missing / start);
+        }
+        // a Nevinyrral's Disk on the table: the wipe it promises, not its mana value, is what it is there for
+        for (final Card c : simAi.getCardsIn(ZoneType.Battlefield)) {
+            if (!c.isCreature() && !c.isLand()) {
+                adj += 0.6 * WipeJudge.promise(simAi, c);
+            }
         }
         return (int) Math.round(adj);
     }

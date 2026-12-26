@@ -100,6 +100,15 @@ public class  DamageAllAi extends SpellAbilityAi {
     }
 
     private int evaluateDamageAll(Player ai, SpellAbility sa, final Card source, int dmg) {
+        // at a table everybody's creatures count, not just those of whoever has the least life; Pestilence keeps its own rules
+        if (WipeJudge.applies(ai, sa) && !sa.getPayCosts().isReusuableResource()) {
+            if ("Player".equals(sa.getParamOrDefault("ValidPlayers", ""))
+                    && ai.getLife() <= ComputerUtilCombat.predictDamageTo(ai, dmg, source, false)) {
+                return -1;
+            }
+            final WipeJudge.Toll toll = WipeJudge.toll(ai, sa, dmg);
+            return WipeJudge.isWorthIt(ai, toll) ? Math.max(1, (int) toll.net()) : -1;
+        }
         final Player opp = ai.getWeakestOpponent();
         final CardCollection humanList = getKillableCreatures(sa, opp, dmg);
         CardCollection computerList = getKillableCreatures(sa, ai, dmg);

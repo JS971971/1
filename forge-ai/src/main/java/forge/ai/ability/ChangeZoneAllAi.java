@@ -169,6 +169,10 @@ public class ChangeZoneAllAi extends SpellAbilityAi {
                 computerType = new CardCollection();
             }
 
+            if (WipeJudge.applies(ai, sa) && WipeJudge.wipePart(sa) == sa && !aiLogic.equals("Main1")) {
+                return WipeJudge.decide(ai, sa); // the whole table, and the right moment for an instant
+            }
+
             int creatureEvalThreshold; // value difference (in evaluateCreatureList units)
             int nonCreatureEvalThreshold; // CMC difference
             if (destination == ZoneType.Hand) {

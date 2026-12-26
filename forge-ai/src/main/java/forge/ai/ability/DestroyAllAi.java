@@ -49,6 +49,12 @@ public class DestroyAllAi extends SpellAbilityAi {
         return doMassRemovalLogic(ai, sa);
     }
 
+    /** Armageddon is a plan of its own: see the end of the logic below. */
+    private static boolean onlyLands(final Player ai, final SpellAbility sa, final String valid) {
+        final CardCollection all = CardLists.getValidCards(ai.getGame().getCardsIn(ZoneType.Battlefield), valid, ai, sa.getHostCard(), sa);
+        return !all.isEmpty() && all.allMatch(Card::isLand);
+    }
+
     public static AiAbilityDecision doMassRemovalLogic(Player ai, SpellAbility sa) {
         final Card source = sa.getHostCard();
         final String logic = sa.getParamOrDefault("AILogic", "");
@@ -64,6 +70,11 @@ public class DestroyAllAi extends SpellAbilityAi {
 
         if (valid.contains("X") && sa.getSVar("X").equals("Count$xPaid")) {
             ComputerUtilCost.setMaxXValue(sa, ai, sa.isTrigger());
+        }
+
+        // Special handling below for the logics with a name of their own; everything else at a table is about everybody
+        if (logic.isEmpty() && WipeJudge.applies(ai, sa) && !onlyLands(ai, sa, valid)) {
+            return WipeJudge.decide(ai, sa);
         }
 
         // TODO should probably sort results when targeted to use on biggest threat instead of first match
@@ -116,7 +127,7 @@ public class DestroyAllAi extends SpellAbilityAi {
             // If effect is destroying creatures and AI is about to get low on life, activate effect anyway if difference in lost permanents not very much
             if ((!CardLists.getType(opplist, "Creature").isEmpty()) && (ai.getGame().getPhaseHandler().is(PhaseType.COMBAT_DECLARE_BLOCKERS))
                     && (ai.getGame().getCombat() != null && ComputerUtilCombat.lifeInDanger(ai, ai.getGame().getCombat()))
-                    && ((ComputerUtilCard.evaluatePermanentList(ailist) - 6) >= ComputerUtilCard.evaluatePermanentList(opplist))) {
+                    && ((ComputerUtilCard.evaluatePermanentList(ailist) - 6) <= ComputerUtilCard.evaluatePermanentList(opplist))) {
                 return new AiAbilityDecision(100, AiPlayDecision.WillPlay);
             }
 

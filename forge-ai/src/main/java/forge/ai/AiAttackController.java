@@ -1515,6 +1515,8 @@ public class AiAttackController {
                         GameEntity mustAttackDef = null;
                         if (attacker.getSVar("MustAttack").equals("True")) {
                             mustAttackDef = finalDefender;
+                        } else if (WipeJudge.lastAttack(attacker, finalDefender) != null) {
+                            mustAttackDef = WipeJudge.lastAttack(attacker, finalDefender);
                         } else if (attacker.hasSVar("EndOfTurnLeavePlay")
                                 && isEffectiveAttacker(ai, attacker, combat, finalDefender)) {
                             mustAttackDef = finalDefender;

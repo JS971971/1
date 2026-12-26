@@ -66,6 +66,10 @@ public class PumpAllAi extends PumpAiBase {
             }
         }
         
+        if (WipeJudge.applies(ai, sa) && WipeJudge.shrinks(sa)) {
+            return wipe(ai, sa);
+        }
+
         final Player opp = ai.getStrongestOpponent();
 
         if (sa.usesTargeting()) {
@@ -162,6 +166,23 @@ public class PumpAllAi extends PumpAiBase {
             return new AiAbilityDecision(100, AiPlayDecision.WillPlay);
         }
         return result ? new AiAbilityDecision(100, AiPlayDecision.WillPlay) : new AiAbilityDecision(0, AiPlayDecision.CantPlayAi);
+    }
+
+    /** -X/-X for everybody (Toxic Deluge, Mutilate): the whole table is weighed, and an X is chosen for what it kills. */
+    private static AiAbilityDecision wipe(final Player ai, final SpellAbility sa) {
+        final SpellAbility root = sa.getRootAbility();
+        if ("-X".equals(sa.getParam("NumDef")) && "Count$xPaid".equals(sa.getSVar("X")) && root.getPayCosts() != null
+                && root.getPayCosts().hasXInAnyCostPart()) {
+            final boolean mana = root.costHasManaX();
+            final int max = mana ? ComputerUtilCost.setMaxXValue(sa, ai, sa.isTrigger()) : ai.getLife() - 1;
+            final int x = WipeJudge.bestX(ai, sa, max, !mana);
+            if (x <= 0) {
+                return new AiAbilityDecision(0, AiPlayDecision.CantPlayAi);
+            }
+            root.setXManaCostPaid(x);
+            return WipeJudge.decide(ai, sa, x);
+        }
+        return WipeJudge.decide(ai, sa);
     }
 
     /** One creature of the AI as an attacker of the pumped army. */

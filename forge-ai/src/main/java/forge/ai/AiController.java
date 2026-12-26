@@ -506,6 +506,20 @@ public class AiController {
         return names;
     }
 
+    /** What goes down with a board wipe the AI holds back for its second main phase, and the turn it was planned. */
+    private final Set<Integer> plannedToDie = new HashSet<>();
+    private int wipeTurn = -1;
+
+    void planWipe(final Collection<Card> doomed) {
+        plannedToDie.clear();
+        doomed.forEach(c -> plannedToDie.add(c.getId()));
+        wipeTurn = game.getPhaseHandler().getTurn();
+    }
+
+    boolean isPlannedToDie(final Card c) {
+        return wipeTurn == game.getPhaseHandler().getTurn() && game.getPhaseHandler().isPlayerTurn(player) && plannedToDie.contains(c.getId());
+    }
+
     private static List<SpellAbility> getPlayableCounters(final CardCollection all) {
         final List<SpellAbility> spellAbility = Lists.newArrayList();
         for (final Card c : all) {

@@ -1,6 +1,7 @@
 package forge.ai.simulation;
 
 import forge.ai.ComputerUtilCard;
+import forge.ai.WipeJudge;
 import forge.game.ability.AbilityUtils;
 import forge.game.ability.ApiType;
 import forge.game.card.Card;
@@ -53,6 +54,10 @@ public final class MassRemoval {
     /** Whether the rollouts should be offered this wipe now. */
     public static boolean worthOffering(final Player ai, final SpellAbility sa) {
         try {
+            final SpellAbility wipe = TableView.isMultiplayer(ai) ? WipeJudge.wipePart(sa) : null;
+            if (wipe != null && !sa.getPayCosts().hasXInAnyCostPart()) {
+                return WipeJudge.isGood(ai, wipe);
+            }
             final SpellAbility node = isWipe(sa) ? wipeNode(sa) : null;
             return node != null && ai != null && judge(ai, sa, node);
         } catch (final RuntimeException e) {
