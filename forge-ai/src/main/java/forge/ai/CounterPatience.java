@@ -5,6 +5,7 @@ import forge.ai.simulation.TableView;
 import forge.game.ability.ApiType;
 import forge.game.player.Player;
 import forge.game.spellability.SpellAbility;
+import forge.game.spellability.SpellAbilityStackInstance;
 import forge.game.spellability.TargetChoices;
 import forge.game.zone.ZoneType;
 
@@ -43,7 +44,16 @@ public final class CounterPatience {
         } else if (TablePolitics.isPartner(ai, caster)) {
             bar += 2 * LEADER;
         }
-        return PlayRelevance.stackValue(ai, top) < bar;
+        int value = PlayRelevance.stackValue(ai, top);
+        if (top.getApi() == ApiType.Counter) {
+            // in a fight over a spell it is that spell which counts
+            for (final SpellAbilityStackInstance si : ai.getGame().getStack()) {
+                if (caster.equals(si.getActivatingPlayer())) {
+                    value = Math.max(value, PlayRelevance.stackValue(ai, si.getSpellAbility()));
+                }
+            }
+        }
+        return value < bar;
     }
 
     /** Whatever it does, it is aimed at the AI, or something of the AI's. */

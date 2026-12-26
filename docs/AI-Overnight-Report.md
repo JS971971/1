@@ -42,7 +42,7 @@ happens times how dumb it looks at the table (1-5). "Seen" counts the six games;
 | 21 | A commander sent into a certain bad trade, a good double block refused | 2 | 3-5 | fixed (18) |
 | 22 | Creatures with haste, or that come from casting a spell, made after combat | 2 | 5 | not reproduced: played correctly in two test boards, with and without the search; tests added as a guard |
 | 23 | The only counterspell on a mana rock | 1 | 4 | fixed (20) |
-| 24 | A spell that copies or answers a spell is chosen, then has no target (Narset's Reversal, five times in one game) | 5 | 4 | |
+| 24 | A spell that copies or answers a spell is chosen, then has no target (Narset's Reversal, five times in one game) | 5 | 4 | guarded / not reproduced (21) |
 
 ## Fixes
 
@@ -285,3 +285,16 @@ Code: `AiController.chooseCardsToDiscard`. Tests: `PodManaTest`.
   leader, higher for a partner in a truce, and gone below half life. The search follows the same rule. Counters that cost no card are not held back.
 
 Code: `CounterPatience`, `CounterAi`. Tests: `PodSpellTest`.
+
+### 21. Two crashes, found by playing the games again
+
+Replaying the games was worth it: with fix 4 in, **4 of 24 games ended in a crash**. None of the games before my changes did.
+
+- **Mine (fix 4):** "sacrifice *those* creatures at the end of the turn" uses the board-wipe code without saying what kind of card it is for, and the new
+  wipe rules did not expect that. Fixed: they look at the cards that are named.
+- **An old one:** is this ritual good for the copy spell, which is good for the other ritual, which is good for the copy spell...? The question never ended. The AI
+  lost that decision, not the game. Now a ritual that only pays for another ritual does not count.
+- Item 24 (Narset's Reversal and Fury Storm chosen without a target, eight times in the old games): I could not build a board on which it happens. There is a
+  safety net now that aims such a spell at the spell it answers. Its test passes on the old version too, so take this one as unproven.
+
+Code: `WipeJudge.toll`, `ManaAi.doManaRitualLogic`, `AiController.aimAtTheStack`. Tests: `PodWipeTest`, `PodSpellTest`.
