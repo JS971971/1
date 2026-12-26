@@ -35,12 +35,12 @@ happens times how dumb it looks at the table (1-5). "Seen" counts the six games;
 | 14 | Premium removal on the first 2/2 of the game | 2 | 4 | fixed (14) |
 | 15 | Politics: a truce partner is robbed, truces broken for 2 damage, revenge threatened while dying, wipes not resented | 14 | 3-5 | fixed (15) |
 | 16 | Removal on a player who dies this turn anyway | 2 | 5 | fixed (13) |
-| 17 | Lands discarded while short on lands | 1 | 4 | |
+| 17 | Lands discarded while short on lands | 1 | 4 | fixed (19) |
 | 18 | Lethal commander damage is not blocked (found in the code) | 0 | 5 | fixed (5) |
 | 19 | Killing something that punishes the killer | 2 | 4 | |
 | 20 | Whole attack called off because of one goaded creature | 12 | 4 | fixed (3) |
 | 21 | A commander sent into a certain bad trade, a good double block refused | 2 | 3-5 | fixed (18) |
-| 22 | Creatures with haste, or that come from casting a spell, made after combat | 2 | 5 | |
+| 22 | Creatures with haste, or that come from casting a spell, made after combat | 2 | 5 | not reproduced: played correctly in two test boards, with and without the search; tests added as a guard |
 
 ## Fixes
 
@@ -265,3 +265,12 @@ Code: `AiAttackController.notNeededAsBlockers`, `ComputerUtil.predictNextCombats
   two players too.
 
 Code: `AiAttackController.isBadTrade`, `AiBlockController`. Tests: `PodAttackTest`, `PodCombatTest`.
+
+### 19. Lands are not thrown away while they are needed
+
+- Before (game 201, turn 9): Celthric has three lands, has to discard two of nine cards, and discards two lands. He misses two land drops and dies on four
+  lands with two six-drops in hand. The rule, "more than one land in hand and more than two in play", is right for a cheap deck in a duel.
+- After, in Commander and with several opponents: lands stay until there are enough for the best card in hand and the commander (five at least, seven at most). When
+  a land does go, it is the worst one, not the first.
+
+Code: `AiController.chooseCardsToDiscard`. Tests: `PodManaTest`.

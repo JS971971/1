@@ -96,4 +96,52 @@ public class PodManaTest extends PodTest {
         playTheTurn();
         AssertJUnit.assertTrue("six mana for one of the two", onBattlefield("Rampaging Baloths"));
     }
+
+    @Test(timeOut = LONG)
+    public void landsAreKeptWhileTheHandNeedsThem() {
+        // from a real game: two lands discarded with three in play, two land drops missed, dead on four lands with two six-drops
+        pod("Pod Balanced", false);
+        lands(ai, 3, "Island");
+        for (final String card : new String[]{"Island", "Forest", "Swamp", "Divination", "Craw Wurm", "Air Elemental", "Shivan Dragon"}) {
+            inHand(card);
+        }
+        final long lands = ((PlayerControllerAi) ai.getController()).getAi().getCardsToDiscard(2, null, null).stream().filter(Card::isLand).count();
+        AssertJUnit.assertEquals(0, lands);
+    }
+
+    @Test(timeOut = LONG)
+    public void landsAreDiscardedWhenThereAreEnough() {
+        pod("Pod Balanced", false);
+        lands(ai, 8, "Island");
+        for (final String card : new String[]{"Island", "Swamp", "Divination", "Air Elemental"}) {
+            inHand(card);
+        }
+        final long lands = ((PlayerControllerAi) ai.getController()).getAi().getCardsToDiscard(2, null, null).stream().filter(Card::isLand).count();
+        AssertJUnit.assertEquals(2, lands);
+    }
+
+    @Test(timeOut = LONG)
+    public void hasteIsUsed() {
+        // from a real game: a 6/5 flyer with haste cast after combat, with the mana for it all along
+        for (int i = 0; i < 4; i++) {
+            pod("Pod Balanced", i > 0);
+            lands(ai, 4, "Mountain");
+            inHand("Lightning Elemental");
+            playTheTurn();
+            AssertJUnit.assertEquals(116, a.getLife() + b.getLife() + c.getLife());
+        }
+    }
+
+    @Test(timeOut = LONG)
+    public void aSpellThatMakesAnAttackerComesBeforeCombat() {
+        // from a real game: three spells after combat made three dragons with haste, one before would have been the kill
+        for (int i = 0; i < 4; i++) {
+            pod("Pod Balanced", i > 0);
+            lands(ai, 4, "Mountain", "Island");
+            ready("Manaform Hellkite", ai);
+            inHand("Divination");
+            playTheTurn();
+            AssertJUnit.assertEquals("the Hellkite and a 3/3 dragon", 113, a.getLife() + b.getLife() + c.getLife());
+        }
+    }
 }

@@ -1620,9 +1620,15 @@ public class AiController {
             boolean canDiscardLands = numLandsInHand > 3 || (numLandsInHand > 2 && numLandsInPlay > 0)
                     || (numLandsInHand > 1 && numLandsInPlay > 2) || (numLandsInHand > 0 && numLandsInPlay > 5);
 
+            final boolean longGame = game.getRules().hasCommander() || TableView.isMultiplayer(player);
+            if (longGame && numLandsInHand < validCards.size() && numLandsInPlay + numLandsInHand <= landsWanted()) {
+                canDiscardLands = false; // a land drop missed is worse than any one spell
+            }
+
             if (canDiscardLands) {
-                discardList.add(landsInHand.get(0));
-                validCards.remove(landsInHand.get(0));
+                final Card land = longGame ? ComputerUtilCard.getWorstLand(landsInHand) : landsInHand.get(0);
+                discardList.add(land);
+                validCards.remove(land);
             } else { // Discard other stuff
                 CardLists.sortByCmcDesc(validCards);
                 int numLandsAvailable = numLandsInPlay;
@@ -1685,6 +1691,20 @@ public class AiController {
             }
         }
         return discardList;
+    }
+
+    /** The lands it takes to cast the best of what is in hand, and the commander: five at least, seven at most. */
+    private int landsWanted() {
+        int most = 5;
+        for (final Card c : player.getCardsIn(ZoneType.Hand)) {
+            most = Math.max(most, c.getCMC());
+        }
+        for (final Card c : player.getCardsIn(ZoneType.Command)) {
+            if (c.isCommander()) {
+                most = Math.max(most, c.getCMC() + 2 * player.getCommanderCast(c));
+            }
+        }
+        return Math.min(7, most);
     }
 
     public boolean confirmAction(SpellAbility sa, PlayerActionConfirmMode mode, String message, Map<String, Object> params) {
