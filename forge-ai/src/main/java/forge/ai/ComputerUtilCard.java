@@ -734,6 +734,8 @@ public class ComputerUtilCard {
         if (c.isToken()) {
             value += 30;
         }
+        // and commanders worse, since they'll be back
+        value = (int) (value * CommanderReturn.staysGone(ai, c));
 
         if (c.getController().isOpponentOf(ai)) {
             value += ComputerUtil.evaluateBoardPosition(ai, c.getController()) / 4;

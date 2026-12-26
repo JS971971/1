@@ -28,7 +28,7 @@ happens times how dumb it looks at the table (1-5). "Seen" counts the six games;
 | 7 | "Choose three, may repeat" spells (the Confluences) can never be cast | 9 turns | 5 | fixed (7) |
 | 8 | Instants cast in the own upkeep because some trigger is on the stack | 5 | 4 | fixed (8) |
 | 9 | "Choose an opponent" gifts always go to the first player listed | 7 | 4 | fixed (10) |
-| 10 | Removal on a commander that comes straight back | 6 | 4 | |
+| 10 | Removal on a commander that comes straight back | 6 | 4 | fixed (12) |
 | 11 | Ramp rots in hand while the player is short on mana | 5 | 4 | fixed (11) |
 | 12 | A creature whose enter trigger the AI does not know can never be cast (Kardur) | 5 turns | 5 | fixed (9) |
 | 13 | "Attach to target creature" triggers equip the worst creature (64 equipment cards) | 3 | 5 | fixed (6) |
@@ -169,3 +169,16 @@ the commander stayed in the command zone for something smaller.
   without a land in hand (game 201: Thought Vessel held for 26 turns on three lands).
 
 Code: `ManaPriority`, `ClassLevelUpAi`. Tests: `PodManaTest`.
+
+### 12. Removal looks past a commander that will be back next turn
+
+**Seen:** six removal spells hit a commander, four of them for nothing. The value of a target took no account of the command zone,
+and neither did the search: a commander sent away looked as gone as any other creature.
+
+- Before (game 208, turn 19): Garrick has Hostility 6/6, the eleven tokens it made, and his 3/3 commander. Augusta puts Banishing
+  Light on the commander, he casts her again next turn, and Augusta goes from 42 to 3.
+- After: the spell takes the creature that stays gone. A commander counts for half when its owner can pay for it next turn, more
+  for every mana missing, and in full when it is attacking the AI or close to 21 commander damage. The search now also sees that
+  an opponent's commander in the command zone is not lost.
+
+Code: `CommanderReturn`, `ComputerUtilCard.evaluateRemovalTargetPriority`, `TableView.adjust`. Tests: `PodRemovalTest`.

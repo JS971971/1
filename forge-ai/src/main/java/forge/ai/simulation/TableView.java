@@ -3,6 +3,7 @@ package forge.ai.simulation;
 import forge.ai.PlayerControllerAi;
 import forge.ai.AiController;
 import forge.ai.AiProps;
+import forge.ai.CommanderReturn;
 import forge.ai.WipeJudge;
 import forge.ai.politics.TablePolitics;
 import forge.game.Game;
@@ -170,6 +171,14 @@ public final class TableView {
             final double start = Math.max(1, opp.getStartingLife());
             final double missing = Math.max(0, Math.min(start, start - opp.getLife()));
             adj += aggression * style.attention(opp) * LIFE_PRESSURE * missing * (1 + missing / start);
+        }
+        // a commander in the command zone is not gone: its owner still has most of it, as long as it can be paid
+        for (int i = 0; i < n; i++) {
+            for (final Card c : opponents.get(i).getCardsIn(ZoneType.Command)) {
+                if (c.isCommander() && c.isCreature()) {
+                    adj -= eval.evalCard(game, simAi, c) * (1 - CommanderReturn.priceShare(c)) * TABLE_WEIGHT / n;
+                }
+            }
         }
         // a Nevinyrral's Disk on the table: the wipe it promises, not its mana value, is what it is there for
         for (final Card c : simAi.getCardsIn(ZoneType.Battlefield)) {
