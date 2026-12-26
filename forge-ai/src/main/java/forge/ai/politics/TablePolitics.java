@@ -296,6 +296,16 @@ public final class TablePolitics {
         return table == null ? 0 : table.bonus(ai, opp);
     }
 
+    /** Whether the player gave its word to go after somebody: that is no time to count blockers. */
+    public static boolean hasPromisedHelp(final Player ai) {
+        final TablePolitics table = of(ai);
+        return table != null && table.owesHelp(ai);
+    }
+
+    private synchronized boolean owesHelp(final Player ai) {
+        return promise(ai, null, Kind.HELP, null) != null;
+    }
+
     /** The opponent who runs away with the game in the eyes of this player, or null. */
     public static Player runawayFor(final Player ai) {
         final TablePolitics table = of(ai);
