@@ -74,6 +74,12 @@ public class CharmAi extends SpellAbilityAi {
              */
             chosenList = min > 1 ? chooseMultipleOptionsAi(sa, choices, ai, min)
                     : chooseOptionsAi(sa, choices, ai, timingRight, num, min);
+            if (min > 1 && min == num && sa.hasParam("CanRepeatModes") && !sa.hasParam("Pawprint")) {
+                final List<AbilitySub> repeated = RepeatedModes.choose(ai, sa, choices, min, timingRight);
+                if (!repeated.isEmpty()) {
+                    chosenList = repeated;
+                }
+            }
         }
 
         if (chosenList.isEmpty()) {
@@ -131,7 +137,7 @@ public class CharmAi extends SpellAbilityAi {
         List<AbilitySub> chosen = Lists.newArrayList();
         AiController aic = ((PlayerControllerAi) ai.getController()).getAi();
 
-        // TODO the AI doesn't know how to effectively handle repeated choices from CanRepeatModes yet.
+        // Repeated choices (CanRepeatModes) are only weighed for "choose three" and the like, see RepeatedModes.
         final int pawprintLimit = sa.hasParam("Pawprint") ? AbilityUtils.calculateAmount(sa.getHostCard(), sa.getParam("Pawprint"), sa) : 0;
         if (pawprintLimit > 0) {
             // try to pay for the more expensive subs first

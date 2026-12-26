@@ -25,7 +25,7 @@ happens times how dumb it looks at the table (1-5). "Seen" counts the six games;
 | 4 | Board wipes: judged by the next seat only, never for -X/-X, cast before combat, Disk never cast | 9 | 5 | fixed (4) |
 | 5 | The player with the least life is dogpiled, the leader is left alone (politics) | 6 | 3 | |
 | 6 | Everybody attacks, nobody stays home, for a few points of damage | 9 | 3 | |
-| 7 | "Choose three, may repeat" spells (the Confluences) can never be cast | 9 turns | 5 | |
+| 7 | "Choose three, may repeat" spells (the Confluences) can never be cast | 9 turns | 5 | fixed (7) |
 | 8 | Instants cast in the own upkeep because some trigger is on the stack | 5 | 4 | |
 | 9 | "Choose an opponent" gifts always go to the first player listed | 7 | 4 | |
 | 10 | Removal on a commander that comes straight back | 6 | 4 | |
@@ -112,3 +112,14 @@ an effect without a hint in the card script is the one for a curse. 64 Equipment
 - After: in combat an attacker, unblocked ones first; before combat a creature that can attack; then the one that hits hardest.
 
 Code: `AttachAi.bestBearer`. Tests: `PodCombatTest`.
+
+### 7. "Choose three, you may choose the same mode more than once" is castable
+
+**Seen:** Fiery Confluence sat in Garrick's hand for all of game 208 and Riveteers Confluence for 17 turns of game 108. The AI needed three
+*different* modes that are each worth a card at that moment. 23 cards are written like that.
+
+- Before: an opponent at 6 life, or six Hill Giants across the table, and Fiery Confluence stays in hand.
+- After: every combination is weighed, and a mode chosen three times counts as three times the effect: one damage to each creature is nothing, three is a
+  board wipe. Drawing three is what is left when nothing else is worth it.
+
+Code: `RepeatedModes`, `CharmAi`. Tests: `PodSpellTest`.
