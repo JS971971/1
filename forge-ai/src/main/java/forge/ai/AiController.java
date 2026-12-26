@@ -459,6 +459,9 @@ public class AiController {
                     // trigger will not run due to lack of targets and we 1. desperately need a creature or 2. are happy about that
                     continue;
                 }
+                if (api == null && isUnknownRatherThanBad(exSA)) {
+                    continue; // nobody has told the AI what it does (Kardur, Doomscourge): no reason never to cast the card
+                }
                 return false;
             }
         }
@@ -518,6 +521,19 @@ public class AiController {
 
     boolean isPlannedToDie(final Card c) {
         return wipeTurn == game.getPhaseHandler().getTurn() && game.getPhaseHandler().isPlayerTurn(player) && plannedToDie.contains(c.getId());
+    }
+
+    /**
+     * An "enters" trigger that puts a lasting effect into the game without a word in the card script about when that is good. The
+     * card logic says no to all of those. Coming with a permanent, they are nearly always to its controller's advantage.
+     */
+    private static boolean isUnknownRatherThanBad(final SpellAbility trigger) {
+        for (SpellAbility part = trigger; part != null; part = part.getSubAbility()) {
+            if (part.getApi() != ApiType.Effect && part.getApi() != ApiType.Cleanup || part.usesTargeting() || part.hasParam("AILogic")) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static List<SpellAbility> getPlayableCounters(final CardCollection all) {

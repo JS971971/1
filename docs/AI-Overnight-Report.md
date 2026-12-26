@@ -30,7 +30,7 @@ happens times how dumb it looks at the table (1-5). "Seen" counts the six games;
 | 9 | "Choose an opponent" gifts always go to the first player listed | 7 | 4 | |
 | 10 | Removal on a commander that comes straight back | 6 | 4 | |
 | 11 | Ramp rots in hand while the player is short on mana | 5 | 4 | |
-| 12 | A creature whose enter trigger the AI does not know can never be cast (Kardur) | 5 turns | 5 | |
+| 12 | A creature whose enter trigger the AI does not know can never be cast (Kardur) | 5 turns | 5 | fixed (9) |
 | 13 | "Attach to target creature" triggers equip the worst creature (64 equipment cards) | 3 | 5 | fixed (6) |
 | 14 | Premium removal on the first 2/2 of the game | 2 | 4 | |
 | 15 | Politics: a truce partner is robbed, truces broken for 2 damage, revenge threatened while dying, wipes not resented | 14 | 3-5 | |
@@ -135,3 +135,13 @@ stack almost every upkeep.
   Abilities that cost mana wait for the main phase as well.
 
 Code: `AiController.nothingToAnswer`. Tests: `PodSpellTest` (upkeep).
+
+### 9. An unknown "enters" trigger no longer bans the card
+
+**Seen:** "I do not know what this trigger does" was treated as "this is bad for me", so a creature with one was refused on every turn of every
+game. About 40 cards, 16 of them legends.
+
+- Before (game 201): Garrick never casts his commander Kardur, not even at 9 life when it would have sent the lethal attack to somebody else.
+- After: cast like any other creature.
+
+Code: `AiController.isUnknownRatherThanBad`. Tests: `PodSpellTest`.
