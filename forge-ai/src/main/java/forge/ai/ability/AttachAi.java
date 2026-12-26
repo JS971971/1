@@ -1542,6 +1542,40 @@ public class AttachAi extends SpellAbilityAi {
     }
 
     /**
+     * Who gets the Equipment that comes with a free attach: in the AI's own combat one of the attackers, one that got past the
+     * blockers first of all, before combat one that can attack, and among those the one that hits hardest.
+     */
+    private static Card bestBearer(final Player ai, final SpellAbility sa, final List<Card> list, final Card equipment) {
+        final CardCollection mine = CardLists.filter(CardLists.filterControlledBy(list, ai),
+                c -> c.isCreature() && c != equipment && !c.hasSVar("EndOfTurnLeavePlay"));
+        if (mine.isEmpty()) {
+            return null;
+        }
+        final PhaseHandler ph = ai.getGame().getPhaseHandler();
+        final Combat combat = ph.getCombat();
+        final boolean attacking = combat != null && ph.isPlayerTurn(ai) && ph.getPhase().isBefore(PhaseType.COMBAT_DAMAGE);
+        final boolean before = ph.isPlayerTurn(ai) && ph.getPhase().isBefore(PhaseType.COMBAT_BEGIN);
+        Card best = null;
+        int bestScore = Integer.MIN_VALUE;
+        for (final Card c : mine) {
+            int score = ComputerUtilCard.evaluateCreature(c) + 20 * Math.max(0, c.getNetCombatDamage());
+            if (attacking && combat.isAttacking(c)) {
+                score += combat.isUnblocked(c) ? 1500 : 1000;
+            } else if (before && !c.isTapped() && !c.isSick()) {
+                score += 150;
+            }
+            if (c.isEquippedBy(equipment.getName()) || ComputerUtilCard.isUselessCreature(ai, c)) {
+                score -= 500;
+            }
+            if (score > bestScore) {
+                bestScore = score;
+                best = c;
+            }
+        }
+        return best;
+    }
+
+    /**
      * Attach general ai.
      *
      * @param sa
@@ -1574,6 +1608,14 @@ public class AttachAi extends SpellAbilityAi {
         final boolean keepsAttachedCardTapped = isAuraSpell(sa) && attachSource.getReplacementEffects()
                 .anyMatch(re -> re.getMode().equals(ReplacementType.Untap)
                         && re.getLayer().equals(ReplacementLayer.CantHappen));
+
+        // "When this Equipment enters, attach it to target creature you control": hardly any card script says that this is good
+        if (logic == null && attachSource.isEquipment()) {
+            final Card bearer = bestBearer(ai, sa, list, attachSource);
+            if (bearer != null) {
+                return bearer;
+            }
+        }
 
         // If there are no preferred cards or no applicable logic, bail out unless mandatory
         if ((logic == null && !keepsAttachedCardTapped) || prefList.isEmpty()) {

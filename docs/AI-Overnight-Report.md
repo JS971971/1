@@ -31,7 +31,7 @@ happens times how dumb it looks at the table (1-5). "Seen" counts the six games;
 | 10 | Removal on a commander that comes straight back | 6 | 4 | |
 | 11 | Ramp rots in hand while the player is short on mana | 5 | 4 | |
 | 12 | A creature whose enter trigger the AI does not know can never be cast (Kardur) | 5 turns | 5 | |
-| 13 | "Attach to target creature" triggers equip the worst creature (64 equipment cards) | 3 | 5 | |
+| 13 | "Attach to target creature" triggers equip the worst creature (64 equipment cards) | 3 | 5 | fixed (6) |
 | 14 | Premium removal on the first 2/2 of the game | 2 | 4 | |
 | 15 | Politics: a truce partner is robbed, truces broken for 2 damage, revenge threatened while dying, wipes not resented | 14 | 3-5 | |
 | 16 | Removal on a player who dies this turn anyway | 2 | 5 | |
@@ -102,3 +102,13 @@ defender in turn order, which is itself in one seat out of three.
 - After: blocked wherever the AI sits.
 
 Code: `AiBlockController.sortPotentialAttackers`. Tests: `PodCombatTest`.
+
+### 6. A free equip goes to the creature that hits hardest
+
+**Seen:** "When this Equipment enters, attach it to target creature you control" picked the *worst* creature, every time: the choice for
+an effect without a hint in the card script is the one for a curse. 64 Equipment cards are written like that.
+
+- Before (game 209, turn 27): Embercleave is flashed in during an attack and goes on Martok 2/2, next to Okaun 7/7.
+- After: in combat an attacker, unblocked ones first; before combat a creature that can attack; then the one that hits hardest.
+
+Code: `AttachAi.bestBearer`. Tests: `PodCombatTest`.
