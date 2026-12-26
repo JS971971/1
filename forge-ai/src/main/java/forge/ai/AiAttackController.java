@@ -123,13 +123,18 @@ public class AiAttackController {
 
     /** An extra attack on {@code defender}, planned with only the {@code free} creatures that earlier passes left at home. */
     private AiAttackController(final Player ai, final Player defender, final List<Card> free, final boolean nextTurn, final Combat combat) {
+        this(ai, defender, nextTurn, combat);
+        cleared = free;
+        attackers.retainAll(free);
+    }
+
+    /** An attack on {@code defender} with whatever is not attacking somebody already. */
+    private AiAttackController(final Player ai, final Player defender, final boolean nextTurn, final Combat combat) {
         this.ai = ai;
         this.nextTurn = nextTurn;
         defendingOpponent = defender;
         myList = CardLists.filter(ai.getCreaturesInPlay(), c -> !combat.isAttacking(c));
-        cleared = free;
         refreshCombatants(defender);
-        attackers.retainAll(free);
     }
 
     public AiAttackController(final Player ai, Card attacker) {
@@ -1329,6 +1334,18 @@ public class AiAttackController {
 
     final boolean LOG_AI_ATTACKS = false;
 
+    private static final int ASSAULT_AGGRESSION = 5;
+
+    /** The attackers that kill somebody whatever is blocked (see {@link SureKill}), which nothing may take out again. */
+    private Map<Card, GameEntity> finishers = Map.of();
+
+    /** Players who die to the attackers that are on their way already: no need to send more. */
+    private final Set<GameEntity> finished = new HashSet<>();
+
+    Map<Card, GameEntity> getFinishers() {
+        return finishers;
+    }
+
     private List<Card> left = List.of();
     // creatures an earlier pass found are not needed to block
     private List<Card> cleared;
@@ -1341,8 +1358,38 @@ public class AiAttackController {
      * @return a {@link forge.game.combat.Combat} object.
      */
     public final int declareAttackers(final Combat combat) {
-        final int aggression = declareAttackersOn(combat);
         final PlayerCollection others = ai.getOpponents();
+        if (!nextTurn && others.size() > 1) {
+            final Map<Card, GameEntity> kills = SureKill.attacks(SureKill.find(ai, combat));
+            if (!kills.isEmpty() && declareFinishers(combat, kills, others)) {
+                finishers = kills;
+                return ASSAULT_AGGRESSION;
+            }
+        }
+        return declareAttackers(combat, others);
+    }
+
+    /** Kills whom it can; the rest of the creatures attack, or stay home, with the players in mind who are still there. */
+    private boolean declareFinishers(final Combat combat, final Map<Card, GameEntity> kills, final PlayerCollection opponents) {
+        kills.forEach(combat::addAttacker);
+        final PlayerCollection others = new PlayerCollection(opponents);
+        others.removeAll(kills.values());
+        if (!others.isEmpty()) {
+            final AiAttackController rest = new AiAttackController(ai, choosePreferredDefenderPlayer(ai, true, others), nextTurn, combat);
+            rest.finished.addAll(kills.values());
+            rest.declareAttackers(combat, others);
+        }
+        if (CombatUtil.validateAttackers(combat)) {
+            return true;
+        }
+        for (final Card own : CardLists.filterControlledBy(combat.getAttackers(), ai)) {
+            combat.removeFromCombat(own);
+        }
+        return false;
+    }
+
+    private int declareAttackers(final Combat combat, final PlayerCollection others) {
+        final int aggression = declareAttackersOn(combat);
         others.remove(defendingOpponent);
         List<Card> free = left;
         // creatures that stayed home rather than attack the preferred opponent are offered to the other opponents in threat order
@@ -1354,6 +1401,7 @@ public class AiAttackController {
             if (pass.attackers.isEmpty()) {
                 continue;
             }
+            pass.finished.addAll(finished);
             pass.declareAttackersOn(combat);
             free = pass.left;
         }
@@ -1375,12 +1423,16 @@ public class AiAttackController {
             if (this.attackers.isEmpty() && ai.getOpponents().size() > 1) {
                 final PlayerCollection opps = ai.getOpponents();
                 opps.remove(defendingOpponent);
-                defendingOpponent = Aggregates.random(opps);
-                refreshCombatants(defendingOpponent);
+                opps.removeAll(finished);
+                if (!opps.isEmpty()) {
+                    defendingOpponent = Aggregates.random(opps);
+                    refreshCombatants(defendingOpponent);
+                }
             }
 
             // TODO ideally requirements and attackMax are calculated first. so AI knows which attackers can't contribute
-            final boolean bAssault = doAssault();
+            // at a table, killing one player with everything is no use if the next one then kills the AI
+            final boolean bAssault = doAssault() && (nextTurn || !SureKill.isSuicide(ai, defendingOpponent, finished, this.attackers));
 
             // Determine who will be attacked
             GameEntity defender = chooseDefender(combat, bAssault);

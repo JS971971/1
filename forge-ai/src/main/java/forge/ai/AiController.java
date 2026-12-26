@@ -1939,6 +1939,18 @@ public class AiController {
         return committed;
     }
 
+    /** Sends the attackers that surely kill somebody back at them, whatever a handful of rollouts thought of it. */
+    private static void restoreFinishers(final Combat combat, final Map<Card, GameEntity> finishers) {
+        for (final Map.Entry<Card, GameEntity> e : finishers.entrySet()) {
+            if (combat.getDefenderByAttacker(e.getKey()) != e.getValue()) {
+                combat.removeFromCombat(e.getKey());
+                if (CombatUtil.canAttack(e.getKey(), e.getValue())) {
+                    combat.addAttacker(e.getKey(), e.getValue());
+                }
+            }
+        }
+    }
+
     /** Puts back the committed attackers (see {@link #commitAttackers}) that the attack search took out. */
     private void restoreCommittedAttackers(final Combat combat, final Map<Card, GameEntity> committed) {
         for (final Map.Entry<Card, GameEntity> e : committed.entrySet()) {
@@ -1968,6 +1980,7 @@ public class AiController {
             final Map<Card, GameEntity> committed = commitAttackers(attacker, combat);
             refineAttackWithFlatMonteCarlo(attacker, combat);
             restoreCommittedAttackers(combat, committed);
+            restoreFinishers(combat, aiAtk.getFinishers());
             if (attacker == player) {
                 TablePolitics.keepPromises(attacker, combat);
             }
