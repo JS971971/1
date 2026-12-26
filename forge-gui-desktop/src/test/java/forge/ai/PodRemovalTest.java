@@ -1,6 +1,7 @@
 package forge.ai;
 
 import forge.game.card.Card;
+import forge.game.phase.PhaseType;
 import forge.game.player.Player;
 import forge.game.zone.ZoneType;
 import org.testng.AssertJUnit;
@@ -105,5 +106,44 @@ public class PodRemovalTest extends PodTest {
         playTheTurn();
         AssertJUnit.assertTrue(b.hasLost());
         AssertJUnit.assertTrue("nothing to use it on", spell.isInZone(ZoneType.Hand));
+    }
+
+    // ---- what a cheap instant is kept for
+
+    /** Everybody plays one turn, the AI first, ten times over: some of the choices are left to chance. */
+    private int castsInTenRounds(final boolean search, final String spell, final String land, final String threat) {
+        int cast = 0;
+        for (int i = 0; i < (search ? 3 : 10); i++) {
+            pod("Pod Balanced", search);
+            lands(ai, 3, land);
+            ready(threat, b);
+            final Card card = inHand(spell);
+            game.getAction().checkStateEffects(true);
+            for (int turn = 0; turn < 4; turn++) {
+                playUntilPhase(game, PhaseType.END_OF_TURN);
+                playUntilPhase(game, PhaseType.UPKEEP);
+            }
+            if (!card.isInZone(ZoneType.Hand)) {
+                cast++;
+            }
+        }
+        return cast;
+    }
+
+    @Test(timeOut = LONG)
+    public void theFirstSmallCreatureIsNotWorthThePath() {
+        // from a real game: Path to Exile in the own end step, on a 2/2 with everybody at 40
+        AssertJUnit.assertEquals(0, castsInTenRounds(false, "Path to Exile", "Plains", "Runeclaw Bear"));
+        AssertJUnit.assertEquals(0, castsInTenRounds(false, "Doom Blade", "Swamp", "Hill Giant"));
+    }
+
+    @Test(timeOut = LONG)
+    public void theSearchKeepsThePathAsWell() {
+        AssertJUnit.assertEquals(0, castsInTenRounds(true, "Doom Blade", "Swamp", "Hill Giant"));
+    }
+
+    @Test(timeOut = LONG)
+    public void aRealThreatIsStillAnswered() {
+        AssertJUnit.assertTrue(castsInTenRounds(false, "Path to Exile", "Plains", "Baneslayer Angel") >= 9);
     }
 }

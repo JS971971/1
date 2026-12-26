@@ -32,7 +32,7 @@ happens times how dumb it looks at the table (1-5). "Seen" counts the six games;
 | 11 | Ramp rots in hand while the player is short on mana | 5 | 4 | fixed (11) |
 | 12 | A creature whose enter trigger the AI does not know can never be cast (Kardur) | 5 turns | 5 | fixed (9) |
 | 13 | "Attach to target creature" triggers equip the worst creature (64 equipment cards) | 3 | 5 | fixed (6) |
-| 14 | Premium removal on the first 2/2 of the game | 2 | 4 | |
+| 14 | Premium removal on the first 2/2 of the game | 2 | 4 | fixed (14) |
 | 15 | Politics: a truce partner is robbed, truces broken for 2 damage, revenge threatened while dying, wipes not resented | 14 | 3-5 | |
 | 16 | Removal on a player who dies this turn anyway | 2 | 5 | fixed (13) |
 | 17 | Lands discarded while short on lands | 1 | 4 | |
@@ -194,3 +194,17 @@ Code: `CommanderReturn`, `ComputerUtilCard.evaluateRemovalTargetPriority`, `Tabl
   tapping and the like. When nothing else is worth it, the spell is kept. The search follows the same rule.
 
 Code: `DyingPlayers`, `AiController.getDyingPlayers`. Tests: `PodRemovalTest`.
+
+### 14. Cheap removal is kept for something that matters
+
+**Seen:** every cheap exile spell of the four fully reviewed games was gone within a round of being drawn. The odds of casting one went up the
+cheaper it was, and were rolled again at every chance in every player's turn.
+
+- Before (game 100, turn 7): Garrick, in his *own* end step, casts Path to Exile on a 2/2, the only creature on the table. Everybody is at 40.
+  In the test, Doom Blade goes on the first Hill Giant in 10 of 10 rounds.
+- After: at a table of several opponents an instant waits for a creature that is worth it (about a 5/5 or a 4/4 flyer), and the bar is lower
+  from turn ten on. No waiting when the AI is under half its life, when the creature is attacking it for a good part of its life or is
+  blocking, or when a card would be discarded. Never in the own end step for nothing. The search follows the same rule.
+- Baneslayer Angel still gets the Path in 9 of 10 rounds or more. Duels are unchanged.
+
+Code: `RemovalPatience`, `ComputerUtilCard.useRemovalNow`. Tests: `PodRemovalTest`.

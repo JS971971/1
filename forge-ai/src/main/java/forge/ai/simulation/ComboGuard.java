@@ -12,6 +12,7 @@ import java.util.regex.Pattern;
 import forge.ai.DyingPlayers;
 import forge.ai.ComputerUtil;
 import forge.ai.NamedDiscard;
+import forge.ai.RemovalPatience;
 import forge.game.Game;
 import forge.game.GameEntity;
 import forge.game.GameObject;
@@ -178,6 +179,9 @@ public final class ComboGuard {
         }
         if (DyingPlayers.isWasted(ai, sa, aim == null ? null : List.of(aim))) {
             return "target-dies-anyway";
+        }
+        if (RemovalPatience.keepIt(ai, sa, aim)) {
+            return "removal-kept";
         }
         final String idleSpell = ActivationGuard.spellProblem(ai, sa);
         if (idleSpell != null) {

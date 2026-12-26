@@ -1387,6 +1387,10 @@ public class ComputerUtilCard {
             return true;
         }
 
+        if (RemovalPatience.keepIt(ai, sa, c)) {
+            return false;
+        }
+
         //interrupt 1: Check whether a possible blocker will be killed for the AI to make a bigger attack
         if (ph.is(PhaseType.MAIN1) && ph.isPlayerTurn(ai) && c.isCreature()) {
             AiAttackController aiAtk = new AiAttackController(ai);
