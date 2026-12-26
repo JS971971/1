@@ -81,4 +81,15 @@ public class PodCombatTest extends PodTest {
     public void anAttackerNobodyCanGangUpOnDoesNotEndTheThinking() {
         AssertJUnit.assertEquals(10, gangBlocks(new String[]{"Serra Angel", "Rumbling Baloth"}, "Giant Adephage", "Draco"));
     }
+
+    @Test(timeOut = LONG)
+    public void aFreeBonusForTheTeamIsTaken() {
+        // from a real game: Tanazir Quandrix attacks, and his "you may" worth twelve damage is declined
+        pod("Pod Balanced", false);
+        ready("Tanazir Quandrix", ai);
+        ready("Suntail Hawk", ai);
+        ready("Suntail Hawk", ai);
+        playTheTurn();
+        AssertJUnit.assertEquals(12, 120 - a.getLife() - b.getLife() - c.getLife());
+    }
 }

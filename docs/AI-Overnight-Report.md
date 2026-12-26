@@ -53,13 +53,13 @@ happens times how dumb it looks at the table (1-5). "Seen" counts the six games;
 | 27 | The creature that would kill is tapped for a small ability before combat | 3 | 5 | fixed (24) |
 | 28 | Of two players it can kill, it kills the one who was no danger | 1 | 5 | fixed (24) |
 | 29 | A board wipe on the own winning board, with one opponent left | 1 | 5 | fixed (24) |
-| 30 | Removal for X goes to the flyers and leaves the 27/27 with trample | 1 | 5 | |
-| 31 | A free "you may" that makes the whole team bigger is declined | 1 | 5 | |
+| 30 | Removal for X goes to the flyers and leaves the 27/27 with trample | 1 | 5 | fixed (25) |
+| 31 | A free "you may" that makes the whole team bigger is declined | 1 | 5 | fixed (25) |
 | 32 | Engines ("whenever you cast...") come after the cards that would feed them | 8 | 4 | |
-| 33 | Commander never cast because its "enters" effect is judged too early (The Mimeoplasm) | 1 card, 6 turns | 5 | |
-| 34 | Free spells (discover, cascade) put in hand instead of cast | 2 of 6 | 4 | |
-| 35 | Lands cycled away with four in play | 5 | 4 | |
-| 36 | Fetch land takes a colour the hand does not need | 1 game | 4 | |
+| 33 | Commander never cast because its "enters" effect is judged too early (The Mimeoplasm) | 1 card, 6 turns | 5 | fixed (26) |
+| 34 | Free spells (discover, cascade) put in hand instead of cast | 2 of 6 | 4 | fixed (26) |
+| 35 | Lands cycled away with four in play | 5 | 4 | fixed (26) |
+| 36 | Fetch land takes a colour the hand does not need | 1 game | 4 | fixed (26) |
 | 37 | Board wipes that are one mode of a spell, or marked "not for random decks", stay in hand | 1 | 4 | |
 
 ## Fixes
@@ -352,3 +352,27 @@ Three gaps in fix 1, all of them the kind of thing a table talks about afterward
 - **Wiping a won game** (game 1013, turn 37): last opponent at 6 life, five attackers, almost no blocks. Augusta casts Cleansing Nova first. Now the wipe waits until after the attack.
 
 Code: `KillFirst`, `SureKill`. Tests: `PodAttackTest`.
+
+### 25. Removal for several creatures, and a free bonus
+
+- **The 27/27 left standing** (game 1018, turn 35): Mirelle, at 4 life, exiles a 5/5 and a 3/3 flyer with Curse of the Swine and dies to a 27/27 with trample. "Creatures I cannot block" were
+  the only ones considered, and X was cut to match. Now trample counts by what gets through the blockers, and a spell with several targets takes the best of all.
+- **"You may" worth 12 damage** (game 1016, turn 28): Tanazir Quandrix may make the whole team bigger for free, and the AI always said no to this kind of effect. Now it adds up
+  what the team gains.
+
+Code: `ComputerUtilCard`, `ChangeZoneAi`, `DestroyAi`, `AnimateAllAi`. Tests: `PodRemovalTest`, `PodCombatTest`.
+
+### 26. Commanders, colours, free spells and lands
+
+- **The commander that was never cast** (game 1018): The Mimeoplasm could be paid for on six turns. Its last step copies "one of the cards exiled this way", and as nothing is exiled before it is cast, the
+  answer was always no. If it did get cast it said no again and died as a 0/0. Now only the first choice is judged, and it comes in as the bigger creature with the counters.
+- **Free Sol Ring** (game 1002, turn 22): found by discover, put in hand, and paid for afterwards, because "creatures and rocks can wait for the second main phase" was read as
+  "no". An offer that is now or never is not put off any more.
+- **Cycled lands** (game 1011, turn 16): with three lands in play a land with cycling was cycled, and three land drops missed later on. Such a land is played while the hand or the commander
+  needs lands (same number as fix 19).
+- **The wrong basic** (game 1009): no black source, black cards in hand and a black commander, and Evolving Wilds fetched something else. No black for 28 turns. A colour that is needed and
+  missing altogether now comes first. Only for basic lands; dual lands are chosen as before.
+
+I put these four in one commit, against my own rule of one at a time: they touch the same few lines and were tested together.
+
+Code: `AiController`, `DiscoverAi`, `PermanentAi`, `ChangeZoneAi`. Tests: `PodManaTest`, `PodSpellTest`.

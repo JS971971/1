@@ -2,6 +2,7 @@ package forge.ai;
 
 import forge.game.card.Card;
 import forge.game.zone.ZoneType;
+import forge.game.phase.PhaseType;
 import org.testng.AssertJUnit;
 import org.testng.annotations.Test;
 
@@ -142,6 +143,55 @@ public class PodManaTest extends PodTest {
             inHand("Divination");
             playTheTurn();
             AssertJUnit.assertEquals("the Hellkite and a 3/3 dragon", 113, a.getLife() + b.getLife() + c.getLife());
+        }
+    }
+
+    // ---- colours, free spells, lands with cycling
+
+    @Test(timeOut = LONG)
+    public void theColourTheHandNeedsIsFetched() {
+        // from a real game: no black source, two black cards and a black commander, and Evolving Wilds found something else
+        pod("Pod Balanced", false);
+        addCard("Mountain", ai);
+        addCard("Talisman of Creativity", ai);
+        addCard("Evolving Wilds", ai);
+        inHand("Decree of Pain");
+        for (final String land : new String[]{"Plains", "Island", "Swamp", "Mountain", "Forest"}) {
+            addCardToZone(land, ai, ZoneType.Library);
+        }
+        for (int i = 0; i < 4 && onBattlefield("Evolving Wilds"); i++) {
+            playTheTurn();
+            playUntilPhase(game, PhaseType.CLEANUP);
+            game.getPhaseHandler().devModeSet(PhaseType.MAIN1, ai);
+        }
+        AssertJUnit.assertTrue(onBattlefield("Swamp"));
+    }
+
+    @Test(timeOut = LONG)
+    public void aFreeSpellIsCastRightAway() {
+        // from a real game: a Sol Ring found by discover went to the hand, and was paid for later
+        pod("Pod Balanced", false);
+        lands(ai, 5, "Mountain");
+        addCardToZone("Trained Armodon", ai, ZoneType.Library);
+        inHand("Geological Appraiser");
+        playTheTurn();
+        AssertJUnit.assertTrue(onBattlefield("Geological Appraiser"));
+        AssertJUnit.assertTrue(onBattlefield("Trained Armodon"));
+    }
+
+    @Test(timeOut = LONG)
+    public void aLandIsPlayedNotCycledWhileItIsNeeded() {
+        for (final boolean search : new boolean[]{false, true}) {
+            pod("Pod Balanced", search);
+            lands(ai, 3, "Plains");
+            inHand("Secluded Steppe");
+            inHand("Baneslayer Angel");
+            inHand("Sun Titan");
+            for (int i = 0; i < 3; i++) {
+                addCardToZone("Forest", ai, ZoneType.Library);
+            }
+            playTheTurn();
+            AssertJUnit.assertTrue(onBattlefield("Secluded Steppe"));
         }
     }
 }

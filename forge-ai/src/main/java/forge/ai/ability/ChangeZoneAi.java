@@ -561,6 +561,32 @@ public class ChangeZoneAi extends SpellAbilityAi {
     }
 
     // *********** Utility functions for Hidden ********************
+    /** The basic land type for the colour that the hand and the commander ask for most, of those the AI has no source of at all. */
+    private static String missingColour(final Player ai, final List<String> basics) {
+        final CardCollection wanted = new CardCollection(ai.getCardsIn(ZoneType.Hand));
+        wanted.addAll(CardLists.filter(ai.getCardsIn(ZoneType.Command), Card::isCommander));
+        String best = null;
+        int most = 0;
+        for (final MagicColor.Color colour : MagicColor.Color.values()) {
+            final String land = colour == MagicColor.Color.COLORLESS ? null : colour.getBasicLandType();
+            if (land == null || !basics.contains(land) || CardLists.count(ai.getCardsIn(ZoneType.Hand), c -> c.isLand() && c.getType().hasSubtype(land)) > 0
+                    || ai.getCardsIn(ZoneType.Battlefield).anyMatch(c -> c.getManaAbilities().anyMatch(m -> m.canProduce(colour.getShortName())))) {
+                continue;
+            }
+            int need = 0;
+            for (final Card c : wanted) {
+                for (final ManaCostShard shard : c.getManaCost()) {
+                    need += shard.isOfKind(colour.getColorMask()) && shard.isMonoColor() ? 1 : 0;
+                }
+            }
+            if (need > most) {
+                most = need;
+                best = land;
+            }
+        }
+        return best;
+    }
+
     /**
      * <p>
      * basicManaFixing.
@@ -604,6 +630,13 @@ public class ChangeZoneAi extends SpellAbilityAi {
         // have in my deck
         int minSize = Integer.MAX_VALUE;
         String minType = null;
+
+        // among basic lands only: a land with several types is worth more than any one colour
+        final String missing = CardLists.getNotType(list, "Basic").isEmpty() ? missingColour(ai, basics) : null;
+        if (missing != null) {
+            basics.clear();
+            basics.add(missing);
+        }
 
         for (String b : basics) {
             // average between well rounded mana base and shards that were missing
@@ -1462,7 +1495,7 @@ public class ChangeZoneAi extends SpellAbilityAi {
             if (!sa.isTrigger() && origin.contains(ZoneType.Battlefield)) {
                 list = ComputerUtilCard.withoutHarmlessCreatures(ai, list); // exile or bounce of a creature that cannot do anything is a waste
             }
-            if (CardLists.getNotType(list, "Creature").isEmpty()) {
+            if (CardLists.getNotType(list, "Creature").isEmpty() && sa.getMaxTargets() < 2) { // with several, the best ones go
                 list = ComputerUtilCard.prioritizeCreaturesWorthRemovingNow(ai, list, false);
             }
         }

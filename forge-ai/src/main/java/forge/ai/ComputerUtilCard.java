@@ -2356,11 +2356,16 @@ public class ComputerUtilCard {
             if (isUselessCreature(atk.getController(), atk)) {
                 continue;
             }
+            int through = ComputerUtilCombat.getAttack(atk);
             for (Card blk : aiCreats) {
                 if (CombatUtil.canBlock(atk, blk, true)) {
                     canBeBlocked = true;
-                    break;
+                    through -= Math.max(0, blk.getLethalDamage());
                 }
+            }
+            if (canBeBlocked && atk.hasKeyword(Keyword.TRAMPLE) && through > 0 && through >= ai.getLife() - lifeInDanger) {
+                priorityCards.add(atk); // blocked by everybody there is, it still kills
+                continue;
             }
             if (!canBeBlocked) {
                 boolean threat = ComputerUtilCombat.getAttack(atk) >= ai.getLife() - lifeInDanger;

@@ -1,6 +1,7 @@
 package forge.ai;
 
 import forge.game.card.Card;
+import forge.game.card.CounterEnumType;
 import forge.game.phase.PhaseType;
 import forge.game.player.Player;
 import forge.game.spellability.SpellAbility;
@@ -195,5 +196,23 @@ public class PodRemovalTest extends PodTest {
         final Card plain = ready("Rumbling Baloth", b);
         AssertJUnit.assertFalse(RemovalPatience.keepIt(ai, aimed("Bituminous Blast", entity), entity));
         AssertJUnit.assertTrue("a plain 4/4 can wait", RemovalPatience.keepIt(ai, aimed("Doom Blade", plain), plain));
+    }
+
+    @Test(timeOut = LONG)
+    public void theBigTramplerIsNotOverlookedForTheFlyers() {
+        // from a real game: Curse of the Swine for X = 2 on a 5/5 and a 3/3 flyer, dead to the 27/27 with trample
+        for (final String spell : new String[]{"Curse of the Swine", "Angelic Purge"}) {
+            pod("Pod Balanced", false);
+            ai.setLife(4, null);
+            lands(ai, 5, "Island", "Plains");
+            ready("Wall of Stone", ai);
+            ready("Wind Drake", b);
+            ready("Air Elemental", b);
+            final Card big = ready("Colossal Dreadmaw", b);
+            big.setCounters(CounterEnumType.P1P1, 20);
+            inHand(spell);
+            playTheTurn();
+            AssertJUnit.assertFalse(spell, onBattlefield("Colossal Dreadmaw"));
+        }
     }
 }

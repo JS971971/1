@@ -178,4 +178,21 @@ public class PodSpellTest extends PodTest {
         game.getPhaseHandler().devModeSet(PhaseType.MAIN2, ai);
         ManaAi.doManaRitualLogic(ai, sa, false); // must return at all
     }
+
+    @Test(timeOut = LONG)
+    public void aCopyCreatureThatPicksFromTheGraveyardIsCast() {
+        // from a real game: the commander of the deck, payable for six turns and never cast
+        for (final boolean filled : new boolean[]{true, false}) {
+            pod("Pod Balanced", false);
+            lands(ai, 2, "Swamp", "Forest", "Island");
+            if (filled) {
+                addCardToZone("Shivan Dragon", b, ZoneType.Graveyard);
+                addCardToZone("Craw Wurm", c, ZoneType.Graveyard);
+            }
+            final Card mime = inHand("The Mimeoplasm");
+            playTheTurn();
+            AssertJUnit.assertEquals(filled, !ai.getCardsIn(ZoneType.Hand).contains(mime));
+            AssertJUnit.assertEquals("as the Dragon, with six counters", filled, ai.getCreaturesInPlay().anyMatch(c -> c.getNetPower() == 11));
+        }
+    }
 }

@@ -322,6 +322,19 @@ public class AiController {
         }
     }
 
+    /**
+     * A later step chooses among the cards that an earlier one has picked (The Mimeoplasm: exile two, copy one of those). Before
+     * the card enters nothing has been picked yet, so that step would always say no and the card would never be cast.
+     */
+    private static boolean chosenOnTheWay(final SpellAbility effect) {
+        for (SpellAbility part = effect == null ? null : effect.getSubAbility(); part != null; part = part.getSubAbility()) {
+            if (part.getParamOrDefault("Choices", "").contains("IsRemembered")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private boolean checkETBEffectsPreparedCard(final Card card, final SpellAbility sa, final ApiType api) {
         final Player activator = sa.getActivatingPlayer();
 
@@ -360,6 +373,9 @@ public class AiController {
                 continue;
             }
             SpellAbility exSA = re.getOverridingAbility();
+            if (chosenOnTheWay(exSA)) {
+                continue;
+            }
 
             if (exSA != null) {
                 exSA = exSA.copy(activator);
@@ -639,7 +655,8 @@ public class AiController {
                 }
 
                 // don't play the land if it has cycling and enough lands are available
-                if (c.hasKeyword(Keyword.CYCLING)) {
+                if (c.hasKeyword(Keyword.CYCLING) && !(isLongGame()
+                        && CardLists.count(player.getCardsIn(ZoneType.Battlefield), CardPredicates.LANDS) < landsWanted())) {
                     return false;
                 }
             }
@@ -1179,6 +1196,10 @@ public class AiController {
             return AiPlayDecision.DoesntImpactCombat; // +X/+X for a creature that is tapped and not in the fight
         }
 
+        if (sa.isCycling() && sa.getHostCard().isLand() && isLandNeeded(sa.getHostCard())) {
+            return AiPlayDecision.AnotherTime;
+        }
+
         if (KillFirst.canWait(player, sa)) {
             sa.resetTargets();
             VetoLog.refused(player, sa, "attack-first", "heuristic");
@@ -1626,7 +1647,7 @@ public class AiController {
             boolean canDiscardLands = numLandsInHand > 3 || (numLandsInHand > 2 && numLandsInPlay > 0)
                     || (numLandsInHand > 1 && numLandsInPlay > 2) || (numLandsInHand > 0 && numLandsInPlay > 5);
 
-            final boolean longGame = game.getRules().hasCommander() || TableView.isMultiplayer(player);
+            final boolean longGame = isLongGame();
             if (longGame && numLandsInHand < validCards.size() && numLandsInPlay + numLandsInHand <= landsWanted()) {
                 canDiscardLands = false; // a land drop missed is worse than any one spell
             }
@@ -1697,6 +1718,16 @@ public class AiController {
             }
         }
         return discardList;
+    }
+
+    private boolean isLongGame() {
+        return game.getRules().hasCommander() || TableView.isMultiplayer(player);
+    }
+
+    /** Whether the land in hand should be played rather than cycled: the hand, or the commander, needs it. */
+    public boolean isLandNeeded(final Card land) {
+        return isLongGame() && CardLists.count(player.getCardsIn(ZoneType.Battlefield), CardPredicates.LANDS)
+                + CardLists.count(player.getCardsIn(ZoneType.Hand), c -> c.isLand() && c != land) < landsWanted();
     }
 
     /** The lands it takes to cast the best of what is in hand, and the commander: five at least, seven at most. */
@@ -4133,6 +4164,11 @@ public class AiController {
             return Expressions.compare(left, comparator, compareTo);
         } else if (effect.isKeyword(Keyword.DREDGE)) {
             return player.getCardsIn(ZoneType.Library).size() > 8 || player.isCardInPlay("Laboratory Maniac");
+        } else if (sa != null && sa.isReplacementAbility() && chosenOnTheWay(sa)) {
+            // only the first of its choices can be judged now
+            final SpellAbility first = sa.copy(player);
+            first.setSubAbility(null);
+            return doTrigger(first, false);
         } else return sa != null && doTrigger(sa, false);
     }
 

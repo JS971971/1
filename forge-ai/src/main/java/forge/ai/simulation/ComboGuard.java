@@ -13,6 +13,7 @@ import forge.ai.DyingPlayers;
 import forge.ai.ComputerUtil;
 import forge.ai.KillFirst;
 import forge.ai.NamedDiscard;
+import forge.ai.PlayerControllerAi;
 import forge.ai.RemovalPatience;
 import forge.game.Game;
 import forge.game.GameEntity;
@@ -177,6 +178,10 @@ public final class ComboGuard {
         final String burn = LegalityGuard.wastedBurn(ai, sa, aim);
         if (burn != null) {
             return burn;
+        }
+        if (sa.isCycling() && sa.getHostCard().isLand() && ai.getController() instanceof PlayerControllerAi
+                && ((PlayerControllerAi) ai.getController()).getAi().isLandNeeded(sa.getHostCard())) {
+            return "land-needed";
         }
         if (KillFirst.canWait(ai, sa)) {
             return "attack-first";

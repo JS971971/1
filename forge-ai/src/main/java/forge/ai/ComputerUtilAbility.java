@@ -720,7 +720,7 @@ public class ComputerUtilAbility {
                     }
                     final TriggerType mode = trig.getMode();
                     // benefit from Magecraft abilities
-                    if ((mode == TriggerType.SpellCast || mode == TriggerType.SpellCastOrCopy) && "You".equals(sa.getParam("ValidActivatingPlayer"))) {
+                    if ((mode == TriggerType.SpellCast || mode == TriggerType.SpellCastOrCopy) && "You".equals(trig.getParam("ValidActivatingPlayer"))) {
                         p += 1;
                     }
                 }

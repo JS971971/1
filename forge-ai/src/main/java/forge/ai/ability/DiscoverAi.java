@@ -78,7 +78,15 @@ public class DiscoverAi extends SpellAbilityAi {
                 return false;
             }
             Spell spell = (Spell) s;
-            if (AiPlayDecision.WillPlay == ((PlayerControllerAi)ai.getController()).getAi().canPlayFromEffectAI(spell, false, true)) {
+            // now, or paid for later: waiting for the second main phase is not on offer
+            spell.putParam("AINowOrNever", "True");
+            final AiPlayDecision wanted;
+            try {
+                wanted = ((PlayerControllerAi) ai.getController()).getAi().canPlayFromEffectAI(spell, false, true);
+            } finally {
+                spell.removeParam("AINowOrNever");
+            }
+            if (AiPlayDecision.WillPlay == wanted) {
                 // Before accepting, see if the spell has a valid number of targets (it should at this point).
                 // Proceeding past this point if the spell is not correctly targeted will result
                 // in "Failed to add to stack" error and the card disappearing from the game completely.
