@@ -1,6 +1,7 @@
 package forge.ai;
 
 import forge.game.card.Card;
+import forge.game.card.CounterEnumType;
 import forge.game.combat.Combat;
 import forge.game.combat.CombatUtil;
 import forge.game.phase.PhaseType;
@@ -145,6 +146,34 @@ public class PodAttackTest extends PodTest {
             playTheTurn();
             AssertJUnit.assertTrue(a.getLife() + " " + b.getLife() + " " + c.getLife(), onBattlefield("Hill Giant"));
             AssertJUnit.assertEquals("there are players without a blocker", 77, b.getLife() + c.getLife());
+        }
+    }
+
+    @Test(timeOut = LONG)
+    public void somebodyGoesForThePlaneswalkerThatIsLeftAlone() {
+        // from a real game: 39 life, two 2/2s at home, and a commander with loyalty 2 and no creature next to it
+        pod("Pod Controlling", false);
+        ai.setLife(39, null);
+        ready("Giant Spider", ai);
+        ready("Craw Wurm", a);
+        ready("Hill Giant", a);
+        ready("Hill Giant", a);
+        final Card jace = addCard("Jace Beleren", b);
+        jace.setCounters(CounterEnumType.LOYALTY, 2);
+        playTheTurn();
+        AssertJUnit.assertFalse(onBattlefield("Jace Beleren"));
+    }
+
+    @Test(timeOut = LONG)
+    public void freeHitsAreTakenWhileLifeIsPlenty() {
+        for (final int life : new int[]{40, 12}) {
+            pod("Pod Controlling", false);
+            ai.setLife(life, null);
+            ready("Giant Spider", ai);
+            ready("Hill Giant", a);
+            ready("Hill Giant", c).setTapped(true);
+            playTheTurn();
+            AssertJUnit.assertEquals("at " + life, life == 40, b.getLife() + c.getLife() < 80);
         }
     }
 }

@@ -5,11 +5,14 @@ import forge.game.GameObject;
 import forge.game.ability.ApiType;
 import forge.game.card.Card;
 import forge.game.combat.Combat;
+import forge.game.keyword.Keyword;
 import forge.game.phase.PhaseHandler;
 import forge.game.phase.PhaseType;
 import forge.game.player.Player;
 import forge.game.spellability.SpellAbility;
 import forge.game.spellability.SpellAbilityStackInstance;
+import forge.game.trigger.Trigger;
+import forge.game.trigger.TriggerType;
 import forge.game.zone.ZoneType;
 
 /**
@@ -57,8 +60,9 @@ public final class RemovalPatience {
             return false; // it is in the way, or about to kill something
         }
         for (final SpellAbilityStackInstance si : ai.getGame().getStack()) {
-            if (target.equals(si.getSourceCard()) || si.getSpellAbility().getTargets().contains(target)) {
-                return false; // something is happening to it right now
+            // Somebody makes it bigger right now. A trigger of its own is no reason: it resolves without the creature as well.
+            if (target.getController().equals(si.getActivatingPlayer()) && si.getSpellAbility().getTargets().contains(target)) {
+                return false;
             }
         }
         if (ph.is(PhaseType.END_OF_TURN, ai)) {
@@ -67,11 +71,53 @@ public final class RemovalPatience {
         if (ai.getLife() * 2 <= ai.getStartingLife()) {
             return false;
         }
-        double worth = (ComputerUtilCard.evaluateCreature(target) + ComputerUtilCard.removalEffectBonus(target))
+        double worth = (ComputerUtilCard.evaluateCreature(target) + ComputerUtilCard.removalEffectBonus(target) + (grows(target) ? 40 : 0))
                 * CommanderReturn.staysGone(ai, target);
         if (attacks) {
             worth *= attacksMe ? 1.2 : 0.8; // while it is hitting somebody else, that suits the AI as well
         }
-        return worth < (ai.getTurn() >= LATE ? WORTH_IT_LATE : WORTH_IT);
+        // the bar comes down turn by turn, for a spell that is not even a card, and when the mana has no other use
+        int bar = Math.max(WORTH_IT_LATE, WORTH_IT - Math.max(0, ai.getTurn() - 4) * (WORTH_IT - WORTH_IT_LATE) / (LATE - 4));
+        if (replacesItself(sa)) {
+            bar -= 45;
+        }
+        if (ph.is(PhaseType.MAIN2, ai) || ph.is(PhaseType.END_OF_TURN) && ph.isPlayerNextTurn(ai)) {
+            bar -= 15;
+        }
+        return worth < bar;
+    }
+
+    /** It draws a card, or brings another spell. */
+    private static boolean replacesItself(final SpellAbility sa) {
+        if (sa.getHostCard().hasKeyword(Keyword.CASCADE)) {
+            return true;
+        }
+        for (SpellAbility part = sa.getSubAbility(); part != null; part = part.getSubAbility()) {
+            if (part.getApi() == ApiType.Draw && "You".equals(part.getParamOrDefault("Defined", "You"))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** It will be bigger next time, perhaps too big for this very spell. */
+    private static boolean grows(final Card c) {
+        for (final Trigger t : c.getTriggers()) {
+            final SpellAbility effect = t.ensureAbility();
+            if (effect != null && t.getMode() != TriggerType.ChangesZone && makesItBigger(effect)) {
+                return true;
+            }
+        }
+        for (final SpellAbility ab : c.getSpellAbilities()) {
+            if (ab.isActivatedAbility() && makesItBigger(ab)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean makesItBigger(final SpellAbility effect) {
+        return (effect.getApi() == ApiType.PutCounter || effect.getApi() == ApiType.MultiplyCounter)
+                && !effect.usesTargeting() && "Self".equals(effect.getParamOrDefault("Defined", "Self"));
     }
 }

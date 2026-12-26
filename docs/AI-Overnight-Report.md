@@ -44,6 +44,24 @@ happens times how dumb it looks at the table (1-5). "Seen" counts the six games;
 | 23 | The only counterspell on a mana rock | 1 | 4 | fixed (20) |
 | 24 | A spell that copies or answers a spell is chosen, then has no target (Narset's Reversal, five times in one game) | 5 | 4 | guarded / not reproduced (21) |
 
+### Second round: found by reviewing the games played after fix 19
+
+| # | What goes wrong | Seen | How dumb (1-5) | Status |
+|---|---|---|---|---|
+| 25 | Too passive since fix 17: free hits not taken at 39 life | 13% of turns, 6% before | 4 | fixed (22) |
+| 26 | Removal kept too long since fix 14, or fired at once when the creature has a trigger | 4 | 4-5 | fixed (23) |
+| 27 | The creature that would kill is tapped for a small ability before combat | 3 | 5 | |
+| 28 | Of two players it can kill, it kills the one who was no danger | 1 | 5 | |
+| 29 | A board wipe on the own winning board, with one opponent left | 1 | 5 | |
+| 30 | Removal for X goes to the flyers and leaves the 27/27 with trample | 1 | 5 | |
+| 31 | A free "you may" that makes the whole team bigger is declined | 1 | 5 | |
+| 32 | Engines ("whenever you cast...") come after the cards that would feed them | 8 | 4 | |
+| 33 | Commander never cast because its "enters" effect is judged too early (The Mimeoplasm) | 1 card, 6 turns | 5 | |
+| 34 | Free spells (discover, cascade) put in hand instead of cast | 2 of 6 | 4 | |
+| 35 | Lands cycled away with four in play | 5 | 4 | |
+| 36 | Fetch land takes a colour the hand does not need | 1 game | 4 | |
+| 37 | Board wipes that are one mode of a spell, or marked "not for random decks", stay in hand | 1 | 4 | |
+
 ## Fixes
 
 ### 1. Finishing a player who is dead on the board
@@ -299,3 +317,25 @@ Replaying the games was worth it: with fix 4 in, **4 of 24 games ended in a cras
   safety net now that aims such a spell at the spell it answers. Its test passes on the old version too, so take this one as unproven.
 
 Code: `WipeJudge.toll`, `ManaAi.doManaRitualLogic`, `AiController.aimAtTheStack`. Tests: `PodWipeTest`, `PodSpellTest`.
+
+### 22. Not so timid: life is there to be used
+
+Fix 17 overshot. In the 24 games after it, turns without an attack although an opponent had nothing untapped went from 6% to 13%, and combat damage per turn
+fell by 17%.
+
+- Before (game 1016, turn 24): Sutlin has 39 life and two 2/2s at home. Garrick has no creature, and his commander, a planeswalker, has loyalty 2. No attack.
+- After: a point of life counts for 0.4 while plenty is left and for a full point below 40% of the starting life. Finishing a planeswalker that nobody guards, and "whenever
+  this attacks" triggers, count as well.
+
+Code: `AiAttackController.notNeededAsBlockers`. Tests: `PodAttackTest` (attacks at 40 life, stays home at 12).
+
+### 23. Patience with removal, second try
+
+Fix 14 had a hole and a wall that was too high.
+
+- **The hole** (game 1014, turn 12): Unholy Heat on a 2/2 while its own "draw a card" was on the stack. The card was drawn anyway. Only a spell that somebody uses *on* the
+  creature is a reason to hurry now.
+- **The wall** (game 1003): Bituminous Blast in hand for 33 turns next to a 4/4 that doubles its counters. It scored 236, the bar was 245, and it came back as a 14/14. Now what
+  grows counts for more, the bar comes down turn by turn, and it is lower for a spell that draws a card or cascades, and when the mana has no other use.
+
+Code: `RemovalPatience`. Tests: `PodRemovalTest`.

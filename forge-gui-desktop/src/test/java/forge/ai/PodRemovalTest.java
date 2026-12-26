@@ -3,6 +3,7 @@ package forge.ai;
 import forge.game.card.Card;
 import forge.game.phase.PhaseType;
 import forge.game.player.Player;
+import forge.game.spellability.SpellAbility;
 import forge.game.zone.ZoneType;
 import org.testng.AssertJUnit;
 import org.testng.annotations.Test;
@@ -112,10 +113,14 @@ public class PodRemovalTest extends PodTest {
 
     /** Everybody plays one turn, the AI first, ten times over: some of the choices are left to chance. */
     private int castsInTenRounds(final boolean search, final String spell, final String land, final String threat) {
+        return castsInTenRounds(search, spell, land, land, threat);
+    }
+
+    private int castsInTenRounds(final boolean search, final String spell, final String land, final String other, final String threat) {
         int cast = 0;
         for (int i = 0; i < (search ? 3 : 10); i++) {
             pod("Pod Balanced", search);
-            lands(ai, 3, land);
+            lands(ai, 3, land, other);
             ready(threat, b);
             final Card card = inHand(spell);
             game.getAction().checkStateEffects(true);
@@ -160,5 +165,35 @@ public class PodRemovalTest extends PodTest {
         inHand("Agent of Treachery");
         playTheTurn();
         AssertJUnit.assertEquals(ai, findCardWithName(game, "Gilded Lotus").getController());
+    }
+
+    private SpellAbility aimed(final String spell, final Card target) {
+        final SpellAbility sa = inHand(spell).getFirstSpellAbility();
+        sa.setActivatingPlayer(ai);
+        sa.getTargets().add(target);
+        return sa;
+    }
+
+    @Test(timeOut = LONG)
+    public void aDrawTriggerIsNoReasonToShoot() {
+        // from a real game: a 2/2 shot with its own "draw a card" on the stack, and the card was drawn all the same
+        pod("Pod Balanced", false);
+        game.getPhaseHandler().devModeSet(PhaseType.MAIN1, b);
+        final Card selkie = ready("Wistful Selkie", b);
+        final SpellAbility draw = selkie.getTriggers().getFirst().ensureAbility().copy(b);
+        game.getStack().addAndUnfreeze(draw);
+        AssertJUnit.assertFalse(game.getStack().isEmpty());
+        AssertJUnit.assertTrue("it can wait", RemovalPatience.keepIt(ai, aimed("Doom Blade", selkie), selkie));
+    }
+
+    @Test(timeOut = LONG)
+    public void whatGrowsIsShotWhileItIsSmall() {
+        // from a real game: the Blast in hand for 33 turns, next to a 4/4 that doubles its counters and came back as a 14/14
+        pod("Pod Balanced", false);
+        game.getPhaseHandler().devModeSet(PhaseType.MAIN1, b);
+        final Card entity = ready("Ageless Entity", b);
+        final Card plain = ready("Rumbling Baloth", b);
+        AssertJUnit.assertFalse(RemovalPatience.keepIt(ai, aimed("Bituminous Blast", entity), entity));
+        AssertJUnit.assertTrue("a plain 4/4 can wait", RemovalPatience.keepIt(ai, aimed("Doom Blade", plain), plain));
     }
 }

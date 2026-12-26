@@ -930,6 +930,8 @@ public class AiAttackController {
             // a quarter of the remaining time stays for choosing the attack
             final long deadline = System.nanoTime() + AITimeoutTracker.remainingNanos() / 4 * 3;
             if (pilotsNonAggroDeck) {
+                final boolean table = TableView.isMultiplayer(ai);
+                boolean walkerFound = false;
                 for (Card c : blockers) {
                     notNeededAsBlockers.add(c);
                     int currentBaselineLife = remainingLifeWithout(notNeededAsBlockers, playAggro, true, deadline);
@@ -950,14 +952,27 @@ public class AiAttackController {
                         ownAttackerDmg *= 2;
                     }
                     ownAttackerDmg += thresholdMod;
+                    int invited = Math.abs(currentBaselineLife - lastAcceptableBaselineLife);
+                    boolean walkerNow = false;
+                    if (table) {
+                        // a point of life is worth less while there is plenty of it
+                        invited = (int) Math.round(invited * priceOfLife(currentBaselineLife));
+                        final int walker = walkerFound ? 0 : openPlaneswalker(c, ownAttackerDmg);
+                        walkerNow = walker > 0;
+                        ownAttackerDmg += walker;
+                        if (ownAttackerDmg > 0 && c.getTriggers().anyMatch(t -> t.getMode() == TriggerType.Attacks
+                                && "Card.Self".equals(t.getParam("ValidCard")))) {
+                            ownAttackerDmg += 2;
+                        }
+                    }
                     // bail if it would cause AI more life loss from counterattack than the damage it provides as attacker
-                    if (Math.abs(currentBaselineLife - lastAcceptableBaselineLife) > ownAttackerDmg) {
+                    if (invited > ownAttackerDmg) {
                         notNeededAsBlockers.remove(c);
                         // try find more
                         continue;
-                    } else if (Math.abs(currentBaselineLife - lastAcceptableBaselineLife) == ownAttackerDmg) {
-                        // TODO add non sim-AI property for life trade chance that scales down with amount and when difference increases
                     }
+                    walkerFound |= walkerNow;
+                    // TODO add non sim-AI property for life trade chance that scales down with amount and when difference increases
                     lastAcceptableBaselineLife = currentBaselineLife;
                 }
             } else {
@@ -1019,6 +1034,28 @@ public class AiAttackController {
             }
         }
         return notNeededAsBlockers;
+    }
+
+    /** What a point of life is worth to the AI in points of damage when so much would be left: from 0.4 to 1. */
+    private double priceOfLife(final int left) {
+        final double share = left / (double) Math.max(1, ai.getStartingLife());
+        return Math.max(0.4, Math.min(1, 1 - 3 * (share - 0.4)));
+    }
+
+    /** What it is worth that the creature can finish a planeswalker somebody has left alone, 0 when there is none. */
+    private int openPlaneswalker(final Card attacker, final int damage) {
+        int best = 0;
+        for (final Player opp : ai.getOpponents()) {
+            if (TablePolitics.isPartner(ai, opp) || opp.getCreaturesInPlay().anyMatch(b -> !b.isTapped() && CombatUtil.canBlock(attacker, b))) {
+                continue;
+            }
+            for (final Card pw : opp.getPlaneswalkersInPlay()) {
+                if (pw.getCurrentLoyalty() <= damage && CombatUtil.canAttack(attacker, pw)) {
+                    best = Math.max(best, pw.getCurrentLoyalty() + (pw.isCommander() ? 10 : 6));
+                }
+            }
+        }
+        return best;
     }
 
     /** {@link ComputerUtil#predictNextCombatsRemainingLife}, which also counts as lost when it can't be predicted by the deadline. */
