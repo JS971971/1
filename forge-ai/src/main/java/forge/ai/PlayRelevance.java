@@ -178,7 +178,7 @@ public final class PlayRelevance {
      * Whether the spell or ability does harm to the AI: it is aimed at the AI or its permanents, or its effect reaches more
      * of the AI's permanents than of its caster's.
      */
-    private static boolean threatensAi(final Player ai, final SpellAbility spell) {
+    static boolean threatensAi(final Player ai, final SpellAbility spell) {
         final ApiType api = spell.getApi();
         if (spell.usesTargeting()) {
             if (spell.getTargets() == null) {

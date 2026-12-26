@@ -41,6 +41,8 @@ happens times how dumb it looks at the table (1-5). "Seen" counts the six games;
 | 20 | Whole attack called off because of one goaded creature | 12 | 4 | fixed (3) |
 | 21 | A commander sent into a certain bad trade, a good double block refused | 2 | 3-5 | fixed (18) |
 | 22 | Creatures with haste, or that come from casting a spell, made after combat | 2 | 5 | not reproduced: played correctly in two test boards, with and without the search; tests added as a guard |
+| 23 | The only counterspell on a mana rock | 1 | 4 | fixed (20) |
+| 24 | A spell that copies or answers a spell is chosen, then has no target (Narset's Reversal, five times in one game) | 5 | 4 | |
 
 ## Fixes
 
@@ -274,3 +276,12 @@ Code: `AiAttackController.isBadTrade`, `AiBlockController`. Tests: `PodAttackTes
   a land does go, it is the worst one, not the first.
 
 Code: `AiController.chooseCardsToDiscard`. Tests: `PodManaTest`.
+
+### 20. A counterspell is kept for what matters
+
+- Before (game 209, turn 13): Garrick spends the only Counterspell he will see on an unkicked Skyclave Relic. Every spell of three mana or more was
+  countered, always; with three opponents that means the first one.
+- After: with several opponents it is for spells that hit the AI or its spells and creatures, and for about five mana or a creature of that size. The bar is lower for the
+  leader, higher for a partner in a truce, and gone below half life. The search follows the same rule. Counters that cost no card are not held back.
+
+Code: `CounterPatience`, `CounterAi`. Tests: `PodSpellTest`.

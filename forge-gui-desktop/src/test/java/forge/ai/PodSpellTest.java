@@ -107,4 +107,34 @@ public class PodSpellTest extends PodTest {
         AssertJUnit.assertEquals("Cleo has nothing in play", c,
                 SpellApiToAi.Converter.get(choose).chooseSinglePlayer(ai, choose, ai.getOpponents(), null));
     }
+
+    // ---- counterspells
+
+    private boolean isCountered(final String spell, final boolean search) {
+        pod("Pod Balanced", search);
+        lands(ai, 1, "Island", "Island");
+        final Card counter = inHand("Counterspell");
+        final Card card = addCardToZone(spell, b, ZoneType.Hand);
+        lands(b, 8, "Forest");
+        game.getPhaseHandler().devModeSet(PhaseType.MAIN1, b);
+        game.getAction().checkStateEffects(true);
+        final SpellAbility sa = card.getFirstSpellAbility();
+        sa.setActivatingPlayer(b);
+        game.getStack().addAndUnfreeze(sa);
+        playUntilStackClear(game);
+        return !counter.isInZone(ZoneType.Hand);
+    }
+
+    @Test(timeOut = LONG)
+    public void theOnlyCounterspellIsNotForAManaRock() {
+        // from a real game: the one Counterspell of the game on an unkicked Skyclave Relic
+        AssertJUnit.assertFalse(isCountered("Commander's Sphere", false));
+        AssertJUnit.assertFalse(isCountered("Commander's Sphere", true));
+    }
+
+    @Test(timeOut = LONG)
+    public void whatWinsTheGameIsCountered() {
+        AssertJUnit.assertTrue(isCountered("Craterhoof Behemoth", false));
+        AssertJUnit.assertTrue(isCountered("Expropriate", false));
+    }
 }

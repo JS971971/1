@@ -196,6 +196,9 @@ public class CounterAi extends SpellAbilityAi {
             dontCounter = true;
         }
 
+        if (CounterPatience.keepIt(ai, sa, tgtSA)) {
+            return new AiAbilityDecision(0, AiPlayDecision.AnotherTime);
+        }
         // TODO check against game changers
 
         if (tgtSA != null && tgtCMC < AiProfileUtil.getIntProperty(ai, AiProps.MIN_SPELL_CMC_TO_COUNTER)) {

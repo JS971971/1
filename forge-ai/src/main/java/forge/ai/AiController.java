@@ -3276,10 +3276,11 @@ public class AiController {
     /**
      * A counterspell aimed at a spell that can't be countered: Sigarda cast with the mana of Delighted Halfling, a spell
      * cast with Cavern of Souls, a Carnage Tyrant. The counterspell does nothing to it, so it only gives away the card
-     * (and, for Strix Serenade, a Bird to the opponent). The same test as {@link forge.ai.ability.CounterAi}.
+     * (and, for Strix Serenade, a Bird to the opponent). Or one that is not worth it, see {@link CounterPatience}. The same test as {@link forge.ai.ability.CounterAi}.
      */
-    private static boolean wastedCounter(final SpellAbility sa, final SpellAbility top) {
-        return sa != null && top != null && sa.getApi() == ApiType.Counter && top.isSpell() && !top.isCounterableBy(sa);
+    private boolean wastedCounter(final SpellAbility sa, final SpellAbility top) {
+        return sa != null && top != null && sa.getApi() == ApiType.Counter
+                && (top.isSpell() && !top.isCounterableBy(sa) || CounterPatience.keepIt(player, sa, top));
     }
 
     private boolean usesFlatMonteCarlo(final boolean mustRespond) {
