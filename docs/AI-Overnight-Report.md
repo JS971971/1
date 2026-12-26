@@ -36,7 +36,7 @@ happens times how dumb it looks at the table (1-5). "Seen" counts the six games;
 | 15 | Politics: a truce partner is robbed, truces broken for 2 damage, revenge threatened while dying, wipes not resented | 14 | 3-5 | |
 | 16 | Removal on a player who dies this turn anyway | 2 | 5 | |
 | 17 | Lands discarded while short on lands | 1 | 4 | |
-| 18 | Lethal commander damage is not blocked (found in the code) | 0 | 5 | |
+| 18 | Lethal commander damage is not blocked (found in the code) | 0 | 5 | fixed (5) |
 | 19 | Killing something that punishes the killer | 2 | 4 | |
 | 20 | Whole attack called off because of one goaded creature | 12 | 4 | fixed (3) |
 
@@ -92,3 +92,13 @@ Code: `AiController.repairAttack`. Tests: `PodAttackTest.aGoadedCreatureDoesNotC
 - One 1/1 or a bear per player is no reason to wipe any more, and the player who is ahead keeps the card.
 
 Code: `WipeJudge` and the five `...AllAi` classes. Tests: `PodWipeTest`.
+
+### 5. Lethal commander damage is blocked in every seat
+
+**Seen:** in the code, not in a game. When a commander was about to deal its 21st damage, the AI sorted the attackers of the *first*
+defender in turn order, which is itself in one seat out of three.
+
+- Before: Craw Wurm with 16 commander damage dealt attacks an AI with three untapped Hill Giants. In two of three seats: no block, dead at 40 life.
+- After: blocked wherever the AI sits.
+
+Code: `AiBlockController.sortPotentialAttackers`. Tests: `PodCombatTest`.

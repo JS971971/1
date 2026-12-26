@@ -135,7 +135,14 @@ public class AiBlockController {
 
         // If I don't have any planeswalkers then sorting doesn't really matter
         if (defenders.size() == 1 || !attackingCmd.isEmpty()) {
-            final CardCollection attackers = combat.getAttackersOf(defenders.get(0));
+            // Everybody who can be attacked is a defender, in turn order: at a table the first one is seldom the AI.
+            final CardCollection attackers = new CardCollection();
+            for (final GameEntity defender : defenders) {
+                final Player attacked = AiAttackController.defendingPlayerOf(defender);
+                if (defenders.size() == 1 || attacked != null && ai.sharesTeamWith(attacked)) {
+                    attackers.addAll(combat.getAttackersOf(defender));
+                }
+            }
             // Begin with the attackers that pose the biggest threat
             ComputerUtilCard.sortByEvaluateCreature(attackers);
             CardLists.sortByPowerDesc(attackers);
