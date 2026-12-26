@@ -2280,6 +2280,47 @@ public class AiController {
     }
 
     /**
+     * Whether the AI may treat the stack as empty: there is nothing on it, or only triggers and abilities that are not aimed at the
+     * AI or anything of its, and threaten nothing it has. At a table of four somebody's trigger is on the stack in almost every
+     * upkeep, and that is no reason to fire off an instant.
+     */
+    private boolean nothingToAnswer() {
+        if (game.getStack().isEmpty()) {
+            return true;
+        }
+        for (final SpellAbilityStackInstance si : game.getStack()) {
+            final SpellAbility on = si.getSpellAbility();
+            if (on == null || on.isSpell()) {
+                return false;
+            }
+            for (SpellAbility part = on; part != null; part = part.getSubAbility()) {
+                if (!part.usesTargeting()) {
+                    continue;
+                }
+                for (final GameObject target : part.getTargets()) {
+                    if (target == player || target instanceof Card && player.equals(((Card) target).getController())
+                            || target instanceof SpellAbility && player.equals(((SpellAbility) target).getActivatingPlayer())) {
+                        return false;
+                    }
+                }
+            }
+        }
+        for (final GameObject threatened : ComputerUtil.predictThreatenedObjects(player, null)) {
+            if (threatened == player || threatened instanceof Card && player.equals(((Card) threatened).getController())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** An ability that takes mana in the AI's own upkeep or draw step, although it could be used just as well in the main phase. */
+    private boolean spendsTheTurnsMana(final SpellAbility sa) {
+        return game.getPhaseHandler().isPlayerTurn(player) && sa.isActivatedAbility() && !sa.isManaAbility() && sa.getPayCosts() != null
+                && sa.getPayCosts().hasManaCost() && player.getManaPool().isEmpty()
+                && (sa.getRestrictions() == null || sa.getRestrictions().getPhases() == null || sa.getRestrictions().getPhases().isEmpty());
+    }
+
+    /**
      * With Flat Monte Carlo on, the AI's own upkeep and draw step have nothing for it to do: acting there (a burn spell,
      * an Aether Vial, a fetch land) only shows the opponent the cards and takes options from the first main phase,
      * where the rollouts compare every line with the mana and the information still in hand. Everything it could do
@@ -2287,7 +2328,7 @@ public class AiController {
      * Responses with something on the stack are not affected.
      */
     private boolean waitsForMainPhase() {
-        if (!flatMonteCarloActive() || !game.getStack().isEmpty()) {
+        if (!flatMonteCarloActive() || !nothingToAnswer()) {
             return false;
         }
         final PhaseHandler ph = game.getPhaseHandler();
@@ -2885,7 +2926,13 @@ public class AiController {
             }
         }
 
-        if (!mustRespond && game.getStack().isEmpty()
+        if (!mustRespond && !game.getStack().isEmpty() && game.getPhaseHandler().isPlayerTurn(player)
+                && game.getPhaseHandler().getPhase().isMain() && nothingToAnswer()) {
+            // Some trigger is on its way that is no concern of the AI's: let it resolve, and choose with a clear stack.
+            saList.removeIf(sa -> FlatMonteCarloPicker.shouldDeferEarlySpell(player, sa));
+        }
+
+        if (!mustRespond && nothingToAnswer()
                 && (game.getPhaseHandler().is(PhaseType.UPKEEP) || game.getPhaseHandler().is(PhaseType.DRAW))) {
             // Nothing to answer in an upkeep or draw step, whoever's turn it is: a spell waits for the main phase, the attack or
             // the end step, when there is more to see (Ephemerate in its own upkeep, Kozilek's Command in the player's draw
@@ -2893,7 +2940,7 @@ public class AiController {
             // phases and a response, so the upkeep and the draw step were always decided by the plain heuristics. That makes it
             // apply to every AI profile, not only FlatMC. A spell that is only castable then ("cast only during your upkeep") or
             // is marked MustCastInUpkeep stays (FlatMonteCarloPicker.mustBeCastNow).
-            saList.removeIf(sa -> FlatMonteCarloPicker.shouldDeferEarlySpell(player, sa));
+            saList.removeIf(sa -> FlatMonteCarloPicker.shouldDeferEarlySpell(player, sa) || spendsTheTurnsMana(sa));
         }
 
         List<SpellAbility> planarRolls = Lists.newArrayList();

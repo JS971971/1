@@ -26,7 +26,7 @@ happens times how dumb it looks at the table (1-5). "Seen" counts the six games;
 | 5 | The player with the least life is dogpiled, the leader is left alone (politics) | 6 | 3 | |
 | 6 | Everybody attacks, nobody stays home, for a few points of damage | 9 | 3 | |
 | 7 | "Choose three, may repeat" spells (the Confluences) can never be cast | 9 turns | 5 | fixed (7) |
-| 8 | Instants cast in the own upkeep because some trigger is on the stack | 5 | 4 | |
+| 8 | Instants cast in the own upkeep because some trigger is on the stack | 5 | 4 | fixed (8) |
 | 9 | "Choose an opponent" gifts always go to the first player listed | 7 | 4 | |
 | 10 | Removal on a commander that comes straight back | 6 | 4 | |
 | 11 | Ramp rots in hand while the player is short on mana | 5 | 4 | |
@@ -123,3 +123,15 @@ Code: `AttachAi.bestBearer`. Tests: `PodCombatTest`.
   board wipe. Drawing three is what is left when nothing else is worth it.
 
 Code: `RepeatedModes`, `CharmAi`. Tests: `PodSpellTest`.
+
+### 8. An instant is no longer fired because some trigger is on the stack
+
+**Seen:** the AI knew not to cast instants in an upkeep, but only while the stack was empty. At a table of four somebody's trigger is on the
+stack almost every upkeep.
+
+- Before (game 209, turn 29): Augusta spends five of six mana in her own upkeep on Perplexing Test, in answer to a trigger that does not concern
+  her, and has nothing left for her turn. Reproduced with Murder: cast 3 times out of 3.
+- After: triggers that are not aimed at the AI and threaten nothing of its count as an empty stack: 0 out of 3. A creature in trouble is still saved.
+  Abilities that cost mana wait for the main phase as well.
+
+Code: `AiController.nothingToAnswer`. Tests: `PodSpellTest` (upkeep).
