@@ -35,7 +35,7 @@ public final class DyingPlayers {
         return dying;
     }
 
-    static boolean contains(final Player ai, final Player opp) {
+    public static boolean contains(final Player ai, final Player opp) {
         return ai.getController() instanceof PlayerControllerAi
                 && ((PlayerControllerAi) ai.getController()).getAi().getDyingPlayers().contains(opp);
     }

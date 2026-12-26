@@ -146,4 +146,19 @@ public class PodRemovalTest extends PodTest {
     public void aRealThreatIsStillAnswered() {
         AssertJUnit.assertTrue(castsInTenRounds(false, "Path to Exile", "Plains", "Baneslayer Angel") >= 9);
     }
+
+    // ---- stealing
+
+    @Test(timeOut = LONG)
+    public void theBestThingIsStolenWhateverItsType() {
+        // from a real game: a 0/1 insect under a Darksteel Mutation was taken, next to a Sol Ring and a Chaos Wand
+        pod("Pod Balanced", false);
+        lands(ai, 7, "Island");
+        final Card bug = ready("Craw Wurm", b);
+        addCard("Darksteel Mutation", a).attachToEntity(bug, null);
+        addCard("Gilded Lotus", b);
+        inHand("Agent of Treachery");
+        playTheTurn();
+        AssertJUnit.assertEquals(ai, findCardWithName(game, "Gilded Lotus").getController());
+    }
 }

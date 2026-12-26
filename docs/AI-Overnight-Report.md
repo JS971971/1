@@ -33,7 +33,7 @@ happens times how dumb it looks at the table (1-5). "Seen" counts the six games;
 | 12 | A creature whose enter trigger the AI does not know can never be cast (Kardur) | 5 turns | 5 | fixed (9) |
 | 13 | "Attach to target creature" triggers equip the worst creature (64 equipment cards) | 3 | 5 | fixed (6) |
 | 14 | Premium removal on the first 2/2 of the game | 2 | 4 | fixed (14) |
-| 15 | Politics: a truce partner is robbed, truces broken for 2 damage, revenge threatened while dying, wipes not resented | 14 | 3-5 | |
+| 15 | Politics: a truce partner is robbed, truces broken for 2 damage, revenge threatened while dying, wipes not resented | 14 | 3-5 | fixed (15) |
 | 16 | Removal on a player who dies this turn anyway | 2 | 5 | fixed (13) |
 | 17 | Lands discarded while short on lands | 1 | 4 | |
 | 18 | Lethal commander damage is not blocked (found in the code) | 0 | 5 | fixed (5) |
@@ -208,3 +208,18 @@ cheaper it was, and were rolled again at every chance in every player's turn.
 - Baneslayer Angel still gets the Path in 9 of 10 rounds or more. Duels are unchanged.
 
 Code: `RemovalPatience`, `ComputerUtilCard.useRemovalNow`. Tests: `PodRemovalTest`.
+
+### 15. A deal means something, and a board wipe is not forgotten
+
+**Seen:** the table talk is the best part of these games, so it hurts most when the play does not fit it.
+
+| Before | After |
+|---|---|
+| Game 209, turn 34: Mirelle offers a truce, Augusta accepts, "a pleasure doing business", and in the same main phase Mirelle takes her best creature. The promise only covered attacks | While a truce holds, the partner's things are the last choice for removal and theft, unless the partner is running away with the game |
+| Turn 36: Augusta breaks a truce for two damage and gets 13 back. One turn in eight for nothing | A promise is broken to kill or to stop a runaway leader, by those whose character allows it |
+| Game 208, turn 31: life 5 > -8, "Felt that. Your turn next, Celthric" | The remark comes after the life total is settled, and only from the living |
+| Game 100: two commanders and a whole board wiped, nobody minds. A creature borrowed for a turn: "holds a grudge" | Losses to a wipe or an edict are held against the caster, half as much when they lost something too, not at all when they lost more. A loan counts for less than half |
+
+**Theft** also looks at all types of permanents now. Before (game 108, turn 35): a 0/1 insect under Darksteel Mutation was stolen next to a Sol Ring.
+
+Code: `TablePolitics`, `ComputerUtilCard`, `ControlGainAi`. Tests: `PodPoliticsTest`, `PodRemovalTest.theBestThingIsStolenWhateverItsType`.

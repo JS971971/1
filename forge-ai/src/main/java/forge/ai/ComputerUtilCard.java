@@ -18,6 +18,7 @@ import com.google.common.collect.Maps;
 import com.google.common.collect.Sets;
 
 import forge.StaticData;
+import forge.ai.politics.TablePolitics;
 import forge.ai.simulation.GameStateEvaluator;
 import forge.card.CardRules;
 import forge.card.CardStateName;
@@ -741,6 +742,8 @@ public class ComputerUtilCard {
             value += ComputerUtil.evaluateBoardPosition(ai, c.getController()) / 4;
             if (DyingPlayers.contains(ai, c.getController())) {
                 value /= 10; // it goes with its controller when the AI attacks
+            } else if (TablePolitics.isPartner(ai, c.getController())) {
+                value /= 4; // a truce is a truce
             }
         }
         return value;

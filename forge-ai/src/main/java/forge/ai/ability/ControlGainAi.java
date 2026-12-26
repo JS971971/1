@@ -20,7 +20,9 @@ package forge.ai.ability;
 import com.google.common.collect.Iterables;
 import com.google.common.collect.Lists;
 import forge.ai.*;
+import forge.ai.politics.TablePolitics;
 import forge.ai.simulation.FlickerLoopPlan;
+import forge.ai.simulation.TableView;
 import forge.game.Game;
 import forge.game.ability.AbilityUtils;
 import forge.game.card.Card;
@@ -28,6 +30,7 @@ import forge.game.combat.CombatUtil;
 import forge.game.card.CardCollection;
 import forge.game.card.CardCollectionView;
 import forge.game.card.CardLists;
+import forge.game.card.CounterEnumType;
 import forge.game.cost.Cost;
 import forge.game.phase.PhaseType;
 import forge.game.player.Player;
@@ -194,7 +197,11 @@ public class ControlGainAi extends SpellAbilityAi {
 
                 // ask the list itself: earlier targets can rule out the rest of a type (Blatant Thievery, one permanent of each
                 // opponent), and a count from before that would look for a creature that is not there forever
-                if (list.anyMatch(Card::isPlaneswalker)) {
+                if (TableView.isMultiplayer(ai) && !(lose.contains("EOT") && list.anyMatch(Card::isCreature))) {
+                    t = Aggregates.itemWithMax(list, c -> worthStealing(ai, c));
+                } else if (TableView.isMultiplayer(ai)) {
+                    t = Aggregates.itemWithMax(CardLists.filter(list, Card::isCreature), c -> worthStealing(ai, c));
+                } else if (list.anyMatch(Card::isPlaneswalker)) {
                     t = ComputerUtilCard.getBestPlaneswalkerAI(list);
                 } else if (list.anyMatch(Card::isCreature)) {
                     t = ComputerUtilCard.getBestCreatureAI(list);
@@ -236,6 +243,32 @@ public class ControlGainAi extends SpellAbilityAi {
         return new AiAbilityDecision(
                 sa.isTargetNumberValid() ? 100 : 0,
                 sa.isTargetNumberValid() ? AiPlayDecision.WillPlay : AiPlayDecision.TargetingFailed);
+    }
+
+    /**
+     * What a permanent is worth to take, whatever its type: a Sol Ring is a better catch than a creature that has been turned
+     * into a 0/1 insect. Not from a partner in a truce, nor from somebody who will be out of the game after the attack.
+     */
+    private static int worthStealing(final Player ai, final Card c) {
+        int value;
+        if (c.isCreature()) {
+            value = ComputerUtilCard.evaluateCreature(c) + ComputerUtilCard.removalEffectBonus(c);
+            if (c.getNetPower() <= 0 && c.getSpellAbilities().isEmpty() && c.getTriggers().isEmpty()) {
+                value /= 3;
+            }
+        } else if (c.isLand()) {
+            value = 90;
+        } else {
+            value = 50 + 30 * c.getCMC() + 10 * c.getCounters(CounterEnumType.LOYALTY);
+            if (!c.isAura() && (!c.getTriggers().isEmpty() || !c.getStaticAbilities().isEmpty() || !c.getManaAbilities().isEmpty()
+                    || c.isPlaneswalker())) {
+                value += 40;
+            }
+        }
+        if (DyingPlayers.contains(ai, c.getController())) {
+            return value / 10;
+        }
+        return TablePolitics.isPartner(ai, c.getController()) ? value / 4 : value;
     }
 
     @Override

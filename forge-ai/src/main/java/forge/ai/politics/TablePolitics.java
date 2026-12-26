@@ -20,8 +20,11 @@ import forge.game.event.GameEventAddLog;
 import forge.game.event.GameEventAttackersDeclared;
 import forge.game.event.GameEventGameOutcome;
 import forge.game.event.GameEventPlayerDamaged;
+import forge.game.event.GameEventPlayerLivesChanged;
 import forge.game.event.GameEventSpellAbilityCast;
+import forge.game.event.GameEventSpellResolved;
 import forge.game.event.GameEventTurnBegan;
+import forge.game.event.GameEventTurnPhase;
 import forge.game.phase.PhaseHandler;
 import forge.game.phase.PhaseType;
 import forge.game.player.Player;
@@ -339,7 +342,24 @@ public final class TablePolitics {
         } else if (o.wary > 0) {
             p -= 25;
         }
+        if (isPartner(ai, opp, runaway(ai))) {
+            p -= 50; // no attack, and no robbery either
+        }
         return (int) p;
+    }
+
+    /**
+     * Whether there is a truce with this opponent that the player means to keep in every way: whoever shakes hands and takes the
+     * other one's best creature in the same breath has not understood what was agreed. Somebody who runs away with the game is
+     * no partner.
+     */
+    public static boolean isPartner(final Player ai, final Player opp) {
+        final TablePolitics table = of(ai);
+        return table != null && table.isPartner(ai, opp, table.runaway(ai));
+    }
+
+    private synchronized boolean isPartner(final Player ai, final Player opp, final Player ahead) {
+        return opp != ahead && isOffLimits(ai, opp);
     }
 
     /** Whether the player gave its word not to attack this one, a planeswalker included, and means to keep it. */
@@ -377,7 +397,7 @@ public final class TablePolitics {
         }
         final boolean chance = power(ai) >= opp.getLife() || opp == runaway(ai);
         final int roll = new Random(game.getId() * 7919L + game.getPhaseHandler().getTurn() * 131L + ai.getId() * 17L + opp.getId()).nextInt(100);
-        return roll < (chance ? unfaithful : unfaithful / 6);
+        return chance && roll < unfaithful; // a promise is worth more than two points of damage, even to a liar
     }
 
     private static int power(final Player ai) {
@@ -861,8 +881,8 @@ public final class TablePolitics {
                     o.why = "that " + (int) o.damageThisTurn + "-point hit";
                     o.whyWeight = whole;
                 }
-                if (now >= 22 && before < 22 && target.getLife() > 0) {
-                    remark(target, When.HURT, from, null, o.why, 100);
+                if (now >= 22 && target.getLife() > 0) {
+                    hurtBy.put(target, from); // the life has not been taken off yet, and there may be more to come
                 }
             }
             for (final Player other : minds.keySet()) {
@@ -871,6 +891,21 @@ public final class TablePolitics {
                 if (about != null && victim != null && (victim.feeling < -20 || target == runaway(other))) {
                     about.please(Math.min(8, share * 0.25)); // the enemy of my enemy
                 }
+            }
+        });
+    }
+
+    /** Who has just been hit hard, and by whom: worth a remark once it is clear that they are still there to make it. */
+    private final Map<Player, Player> hurtBy = new HashMap<>();
+
+    @Subscribe
+    public void onLife(final GameEventPlayerLivesChanged ev) {
+        quietly(() -> {
+            final Player target = player(ev.player());
+            final Player from = ev.newLives() < ev.oldLives() ? hurtBy.remove(target) : null;
+            final Opinion o = from == null ? null : opinion(target, from);
+            if (o != null && ev.newLives() > 0) {
+                remark(target, When.HURT, from, null, "that " + (int) o.damageThisTurn + "-point hit", 100);
             }
         });
     }
@@ -892,6 +927,19 @@ public final class TablePolitics {
                 return;
             }
             final Set<Player> told = new HashSet<>();
+            countTheLosses(); // of the one before
+            if (isForEverybody(sa)) {
+                wiper = from;
+                wiperCast = game.getPhaseHandler().getTurn();
+                wipe = sa.getId();
+                wiped = false;
+                before.clear();
+                for (final Card c : game.getCardsIn(ZoneType.Battlefield)) {
+                    if (!c.isLand()) {
+                        before.put(c, c.getController());
+                    }
+                }
+            }
             for (SpellAbility part = sa; part != null; part = part.getSubAbility()) {
                 if (!part.usesTargeting() || part.getApi() == null || !HOSTILE.contains(part.getApi())) {
                     continue;
@@ -910,7 +958,10 @@ public final class TablePolitics {
                     if (o == null) {
                         continue;
                     }
-                    final double worth = what.isCommander() ? 24 : what.isToken() ? 5 : Math.min(22, 5 + 3 * what.getCMC());
+                    double worth = worth(what);
+                    if (part.getApi() == ApiType.GainControl && part.getParamOrDefault("LoseControl", "").contains("EOT")) {
+                        worth *= 0.4; // it comes back
+                    }
                     resent(victim, o, worth, "my " + shortName(what), game.getPhaseHandler().getTurn());
                     if (worth >= 14 && told.add(victim)) {
                         remark(victim, When.MY_CARD, from, null, "my " + shortName(what), 70);
@@ -918,6 +969,72 @@ public final class TablePolitics {
                 }
             }
         });
+    }
+
+    private static double worth(final Card what) {
+        return what.isCommander() ? 24 : what.isToken() ? 5 : Math.min(22, 5 + 3 * what.getCMC());
+    }
+
+    /** What takes permanents without pointing at any: board wipes, and "each opponent sacrifices a creature". */
+    private static final Set<ApiType> WIPES = EnumSet.of(ApiType.DestroyAll, ApiType.ChangeZoneAll, ApiType.DamageAll, ApiType.PumpAll,
+            ApiType.SacrificeAll, ApiType.Sacrifice, ApiType.RepeatEach, ApiType.PutCounterAll);
+
+    /** Whose board wipe is on the way or has just happened, when it was cast, and what was in play before. */
+    private Player wiper;
+    private int wiperCast;
+    private int wipe;
+    private boolean wiped;
+    private final Map<Card, Player> before = new HashMap<>();
+
+    private static boolean isForEverybody(final SpellAbility sa) {
+        for (SpellAbility part = sa; part != null; part = part.getSubAbility()) {
+            if (part.getApi() != null && WIPES.contains(part.getApi()) && !part.usesTargeting()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Subscribe
+    public void onResolved(final GameEventSpellResolved ev) {
+        wiped |= wiper != null && ev.spell() != null && ev.spell().getId() == wipe; // damage kills only after this
+    }
+
+    @Subscribe
+    public void onPhase(final GameEventTurnPhase ev) {
+        quietly(this::countTheLosses);
+    }
+
+    /** Who lost what to a board wipe, and holds it against whoever did it: less when it hit them as well. */
+    private void countTheLosses() {
+        if (!wiped || wiper == null) {
+            return;
+        }
+        final Player from = wiper;
+        final Map<Player, Double> lost = new LinkedHashMap<>();
+        final Map<Player, Card> worst = new HashMap<>();
+        final Set<Card> there = new HashSet<>(game.getCardsIn(ZoneType.Battlefield));
+        for (final Map.Entry<Card, Player> e : before.entrySet()) {
+            if (!there.contains(e.getKey())) {
+                lost.merge(e.getValue(), worth(e.getKey()), Double::sum);
+                worst.merge(e.getValue(), e.getKey(), (x, y) -> worth(x) >= worth(y) ? x : y);
+            }
+        }
+        wiper = null;
+        wiped = false;
+        before.clear();
+        final double own = lost.getOrDefault(from, 0.0);
+        for (final Map.Entry<Player, Double> e : lost.entrySet()) {
+            final Opinion o = e.getKey() == from ? null : opinion(e.getKey(), from);
+            if (o == null || e.getValue() <= own) {
+                continue; // fair enough
+            }
+            final Card what = worst.get(e.getKey());
+            resent(e.getKey(), o, Math.min(30, own > 0 ? e.getValue() / 2 : e.getValue()), "my " + shortName(what), wiperCast);
+            if (e.getValue() >= 14) {
+                remark(e.getKey(), When.MY_CARD, from, null, "my " + shortName(what), 70);
+            }
+        }
     }
 
     @Subscribe
