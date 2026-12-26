@@ -456,7 +456,7 @@ public class AiBlockController {
                         && !ComputerUtilCombat.canDestroyBlockerBeforeFirstStrike(c, attacker, false);
             });
             if (usableBlockers.size() < 2) {
-                return;
+                continue; // there may be one that can be ganged up on
             }
 
             final Card leader = ComputerUtilCard.getBestCreatureAI(usableBlockers);
@@ -577,7 +577,7 @@ public class AiBlockController {
             blockers = getPossibleBlockers(combat, attacker, blockersLeft, false);
             List<Card> usableBlockers = getSafeBlockers(combat, attacker, blockers);
             if (usableBlockers.size() < 2) {
-                return;
+                continue; // there may be one that can be ganged up on
             }
 
             final Card leader = ComputerUtilCard.getWorstCreatureAI(usableBlockers);
@@ -1128,7 +1128,7 @@ public class AiBlockController {
 
         clearBlockers(combat, possibleBlockers);
 
-        diff = (ai.getLife() * 2) - 5; // This is the minimal gain for an unnecessary trade
+        diff = ai.getLife() * 40 / Math.max(20, ai.getStartingLife()) - 5; // This is the minimal gain for an unnecessary trade
         if (diff > 0 && AiProfileUtil.getBoolProperty(ai, AiProps.PLAY_AGGRO)) {
             diff = 0;
         }

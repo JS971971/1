@@ -2213,6 +2213,12 @@ public class AiAttackController {
             return true;
         }
 
+        if (aiAggression >= 3 && aiAggression < 5 && TableView.isMultiplayer(ai) && saf.canBeBlocked() && isBadTrade(attacker, defenders, combat)) {
+            if (LOG_AI_ATTACKS)
+                System.out.println(attacker.getName() + " = not attacking into something small that kills it");
+            return false;
+        }
+
         // decide if the creature should attack based on the prevailing strategy choice in aiAggression
         switch (aiAggression) {
             case 6: // Exalted: expecting to at least kill a creature of equal value or not be blocked
@@ -2262,6 +2268,25 @@ public class AiAttackController {
                 break;
         }
         return false; // don't attack
+    }
+
+    private static final int BAD_TRADE = 60;
+
+    /**
+     * Whether there is a blocker for each of the AI's attackers that kills this one by itself and is worth a good deal less: a
+     * commander for a 1/1 with deathtouch is a trade that only the other side will make. With other opponents to attack there is
+     * no hurry.
+     */
+    private boolean isBadTrade(final Card attacker, final List<Card> defenders, final Combat combat) {
+        final int worth = ComputerUtilCard.evaluateCreature(attacker) - (attacker.isCommander() ? 0 : BAD_TRADE);
+        int cheap = 0;
+        for (final Card d : defenders) {
+            if (ComputerUtilCard.evaluateCreature(d) < worth && CombatUtil.canBlock(attacker, d, nextTurn)
+                    && ComputerUtilCombat.canDestroyAttacker(ai, attacker, d, combat, false)) {
+                cheap++;
+            }
+        }
+        return cheap > 0 && cheap >= attackers.size();
     }
 
     /**

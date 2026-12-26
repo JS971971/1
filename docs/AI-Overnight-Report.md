@@ -39,6 +39,8 @@ happens times how dumb it looks at the table (1-5). "Seen" counts the six games;
 | 18 | Lethal commander damage is not blocked (found in the code) | 0 | 5 | fixed (5) |
 | 19 | Killing something that punishes the killer | 2 | 4 | |
 | 20 | Whole attack called off because of one goaded creature | 12 | 4 | fixed (3) |
+| 21 | A commander sent into a certain bad trade, a good double block refused | 2 | 3-5 | fixed (18) |
+| 22 | Creatures with haste, or that come from casting a spell, made after combat | 2 | 5 | |
 
 ## Fixes
 
@@ -250,3 +252,16 @@ Code: `AiAttackController.choosePreferredDefenderPlayer`, `TablePolitics.bonus`.
   would have stopped, and count a third of what the second and third opponent could add. A flyer nobody can block still attacks.
 
 Code: `AiAttackController.notNeededAsBlockers`, `ComputerUtil.predictNextCombatsRemainingLife`. Tests: `PodAttackTest`.
+
+### 18. Trades: not a commander for a rat, but two for one is fine at 40 life
+
+- Before (game 108, turn 17): Garrick's only creature, his 3/3 commander, attacks into three 1/1s with deathtouch, although Mirelle has no
+  untapped creature. After: he attacks Mirelle. Not sent into a blocker that kills it alone and is worth much less, as long as there are
+  enough such blockers and the attack is not all-out.
+- Before (game 108, turn 29): a 7/7 that copies itself when it connects goes unblocked past a 5/4 and a 2/4, who kill it together. That
+  engine wins the game. The margin for a trade was made for 20 life and doubled at 40, so the healthier the AI, the worse its blocks. After: it
+  depends on the share of life left. (In the test: blocked in 10 of 10 games, before in 3.)
+- A plain bug next to it: one attacker that could not be ganged up on ended the search for all the others. This one, and the margin, change games with
+  two players too.
+
+Code: `AiAttackController.isBadTrade`, `AiBlockController`. Tests: `PodAttackTest`, `PodCombatTest`.

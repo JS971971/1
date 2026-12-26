@@ -125,4 +125,26 @@ public class PodAttackTest extends PodTest {
         playTheTurn();
         AssertJUnit.assertEquals(115, a.getLife() + b.getLife() + c.getLife());
     }
+
+    // ---- trades
+
+    @Test(timeOut = LONG)
+    public void aCommanderIsNotTradedForARat() {
+        // from a real game: the commander, alone, into three 1/1s with deathtouch, with an open player next to them
+        for (int i = 0; i < 10; i++) {
+            pod("Pod Aggressive", false);
+            final Card commander = ready("Hill Giant", ai);
+            commander.setCommander(true);
+            ai.addCommander(commander);
+            for (int n = 0; n < 3; n++) {
+                ready("Typhoid Rats", a);
+            }
+            ready("Craw Wurm", a).setTapped(true);
+            ready("Grizzly Bears", b).setTapped(true);
+            ready("Grizzly Bears", c).setTapped(true);
+            playTheTurn();
+            AssertJUnit.assertTrue(a.getLife() + " " + b.getLife() + " " + c.getLife(), onBattlefield("Hill Giant"));
+            AssertJUnit.assertEquals("there are players without a blocker", 77, b.getLife() + c.getLife());
+        }
+    }
 }
