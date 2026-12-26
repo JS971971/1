@@ -282,7 +282,8 @@ Code: `AiController.chooseCardsToDiscard`. Tests: `PodManaTest`.
 - Before (game 209, turn 13): Garrick spends the only Counterspell he will see on an unkicked Skyclave Relic. Every spell of three mana or more was
   countered, always; with three opponents that means the first one.
 - After: with several opponents it is for spells that hit the AI or its spells and creatures, and for about five mana or a creature of that size. The bar is lower for the
-  leader, higher for a partner in a truce, and gone below half life. The search follows the same rule. Counters that cost no card are not held back.
+  leader, higher for a partner in a truce, and gone below half life. The search follows the same rule. Counters that cost no card are not held back, and
+  in a fight between counterspells the spell they are about is what counts, always when it is the AI's own.
 
 Code: `CounterPatience`, `CounterAi`. Tests: `PodSpellTest`.
 

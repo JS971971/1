@@ -48,6 +48,9 @@ public final class CounterPatience {
         if (top.getApi() == ApiType.Counter) {
             // in a fight over a spell it is that spell which counts
             for (final SpellAbilityStackInstance si : ai.getGame().getStack()) {
+                if (ai.equals(si.getActivatingPlayer())) {
+                    return false; // and one of them is the AI's
+                }
                 if (caster.equals(si.getActivatingPlayer())) {
                     value = Math.max(value, PlayRelevance.stackValue(ai, si.getSpellAbility()));
                 }
