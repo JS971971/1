@@ -853,6 +853,9 @@ public class MagicStack /* extends MyObservable */ implements Iterable<SpellAbil
     }
 
     public final SpellAbilityStackInstance getInstanceMatchingSpellAbilityID(final SpellAbility sa) {
+        if (sa == null) {
+            return null; // a card on the stack that was not cast, as in the search's copy of a game when a player loses
+        }
         for (final SpellAbilityStackInstance si : stack) {
             if (sa.getId() == si.getSpellAbility().getId()) {
                 return si;

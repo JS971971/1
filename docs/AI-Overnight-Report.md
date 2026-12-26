@@ -12,6 +12,44 @@ Branch `ai-overnight`, started from `proliferate-table-ai` (46ca68fc), because t
 - **The test machine is far slower than a gaming PC.** The search gets a time budget, so it plays fewer samples per decision here.
   Fixes are therefore made in the logic everybody uses, not by tuning the search.
 
+## Results
+
+24 games before and after fixes 1-19 on a gaming PC, same decks and seats. The counts come from the checks built into the test runner. A game goes its own way after the
+first decision that differs, so small differences mean little.
+
+| Per game, 24 games each | Before | After 1-11 | After 1-19 |
+|---|---|---|---|
+| A certain kill missed | 0.58 | 0.25 | 0.29 |
+| Turn ended with a castable card and the mana for it | 2.17 | 1.96 | 1.67 |
+| No land played although there was one | 0.21 | 0.08 | 0.12 |
+| Turns per game | 42.5 | 35.5 | 37.7 |
+| Crashed games | 0 | 4 | 4 |
+
+The crashes were mine (fix 4), and cut those eight games short, which also lowers the other numbers in the last two columns a little. They are fixed (21): the four games now play to the end.
+Of the seven kills missed after fix 19, I looked at five: four were not really missed (the creatures killed somebody else, or every attacker had to be paid for) and in the other the player gained life
+in time.
+
+Fixes 22-27 have only been replayed in eight of these games, on the slow machine: all eight finished. Eight games are too few for more than a rough check:
+
+| Same eight games | Before | After 1-19 | After 1-27 |
+|---|---|---|---|
+| Turns with an attack | 50% | 44% | 49% |
+| Combat damage to players per turn | 3.59 | 3.77 | 3.97 |
+| A certain kill missed, per game | 0.25 | 0.38 | 0.25 |
+| Turn ended with a castable card, per game | 2.50 | 2.12 | 3.12 |
+
+The last line went up. Ten of the 25 are two cards that help the whole table (Minds Aglow, Alliance of Arms), kept in hand turn after turn.
+
+### Left for another night
+
+- "Tap or untap target permanent" never untaps the AI's own lands (Derevi).
+- A madness spell with X is cast for X = 0.
+- Xantcha, Sleeper Agent is never lent out.
+- Artifact removal goes on mana rocks and unattached boots; the patience of fixes 14 and 23 covers creatures only.
+- X is paid in full to steal a one-drop.
+- The best defender runs alone into several blockers (Koma).
+- No GitHub build has run for this branch. Everything was compiled and tested with a stand-in for the normal build.
+
 ## What was found, ranked
 
 Six reviewers read six baseline games turn by turn, one topic each, and traced every finding to the code. The rank is how often it
@@ -37,7 +75,7 @@ happens times how dumb it looks at the table (1-5). "Seen" counts the six games;
 | 16 | Removal on a player who dies this turn anyway | 2 | 5 | fixed (13) |
 | 17 | Lands discarded while short on lands | 1 | 4 | fixed (19) |
 | 18 | Lethal commander damage is not blocked (found in the code) | 0 | 5 | fixed (5) |
-| 19 | Killing something that punishes the killer | 2 | 4 | |
+| 19 | Killing something that punishes the killer | 2 | 4 | left: about 40 cards, and in both cases it was the right target anyway |
 | 20 | Whole attack called off because of one goaded creature | 12 | 4 | fixed (3) |
 | 21 | A commander sent into a certain bad trade, a good double block refused | 2 | 3-5 | fixed (18) |
 | 22 | Creatures with haste, or that come from casting a spell, made after combat | 2 | 5 | not reproduced: played correctly in two test boards, with and without the search; tests added as a guard |
