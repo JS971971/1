@@ -194,4 +194,32 @@ public class PodManaTest extends PodTest {
             AssertJUnit.assertTrue(onBattlefield("Secluded Steppe"));
         }
     }
+
+    // ---- engines
+
+    @Test(timeOut = LONG)
+    public void theEngineComesBeforeWhatFeedsIt() {
+        // from a real game: Steel Overseer, then Sai ("whenever you cast an artifact spell, create a Thopter"), twice
+        for (final boolean search : new boolean[]{false, true}) {
+            pod("Pod Balanced", search);
+            lands(ai, 8, "Island");
+            inHand("Steel Overseer");
+            inHand("Sai, Master Thopterist");
+            playTheTurn();
+            AssertJUnit.assertTrue("search " + search, onBattlefield("Thopter Token") || ai.getCreaturesInPlay().size() == 3);
+        }
+    }
+
+    @Test(timeOut = LONG)
+    public void theDrawEngineIsCast() {
+        for (final boolean search : new boolean[]{false, true}) {
+            pod("Pod Balanced", search);
+            lands(ai, 8, "Island");
+            inHand("Vedalken Archmage");
+            inHand("Mind Stone");
+            inHand("Prophetic Prism");
+            playTheTurn();
+            AssertJUnit.assertTrue("search " + search, onBattlefield("Vedalken Archmage"));
+        }
+    }
 }

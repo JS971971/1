@@ -245,11 +245,27 @@ public final class WipeJudge {
     }
 
     public static AiAbilityDecision decide(final Player ai, final SpellAbility part, final int amount) {
+        return decide(ai, part, amount, part.getRootAbility());
+    }
+
+    /** The wipe behind a "Branch" ("destroy all creatures; threshold: and make two Spirits"), or null when there is none. */
+    public static SpellAbility branchPart(final SpellAbility sa) {
+        for (final String name : new String[]{"FalseSubAbility", "TrueSubAbility"}) {
+            final SpellAbility part = sa.getApi() == ApiType.Branch ? wipePart(sa.getAdditionalAbility(name)) : null;
+            if (part != null) {
+                part.setActivatingPlayer(sa.getActivatingPlayer());
+                return part;
+            }
+        }
+        return null;
+    }
+
+    /** @param root the spell or ability that the wipe is a part of */
+    public static AiAbilityDecision decide(final Player ai, final SpellAbility part, final int amount, final SpellAbility root) {
         final Toll toll = toll(ai, part, amount);
         if (!isWorthIt(ai, toll)) {
             return new AiAbilityDecision(0, AiPlayDecision.CantPlayAi);
         }
-        final SpellAbility root = part.getRootAbility();
         if (root.isTrigger() || !root.isSpell() && !root.isActivatedAbility()) {
             return new AiAbilityDecision(100, AiPlayDecision.WillPlay); // no choice of when
         }

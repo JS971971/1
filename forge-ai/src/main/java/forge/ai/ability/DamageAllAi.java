@@ -42,6 +42,9 @@ public class  DamageAllAi extends SpellAbilityAi {
             // look for other value in this (damaging creatures or
             // creatures + player, e.g. Pestilence, etc.)
              if (evaluateDamageAll(ai, sa, source, dmg) > 0) {
+                 if (WipeJudge.applies(ai, sa) && !sa.getPayCosts().isReusuableResource()) {
+                     return WipeJudge.decide(ai, sa, dmg); // after the attack, when its own creatures die as well
+                 }
                  return new AiAbilityDecision(100, AiPlayDecision.WillPlay);
              }
              return new AiAbilityDecision(0, AiPlayDecision.CantPlayAi);
@@ -69,6 +72,9 @@ public class  DamageAllAi extends SpellAbilityAi {
             if (best_x > 0) {
                 if (sa.getSVar(damage).equals("Count$xPaid")) {
                     sa.setXManaCostPaid(best_x);
+                }
+                if (bestOpp == null && WipeJudge.applies(ai, sa) && !sa.getPayCosts().isReusuableResource()) {
+                    return WipeJudge.decide(ai, sa, best_x);
                 }
                 return new AiAbilityDecision(100, AiPlayDecision.WillPlay);
             }

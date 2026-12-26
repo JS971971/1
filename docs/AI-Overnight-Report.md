@@ -55,12 +55,12 @@ happens times how dumb it looks at the table (1-5). "Seen" counts the six games;
 | 29 | A board wipe on the own winning board, with one opponent left | 1 | 5 | fixed (24) |
 | 30 | Removal for X goes to the flyers and leaves the 27/27 with trample | 1 | 5 | fixed (25) |
 | 31 | A free "you may" that makes the whole team bigger is declined | 1 | 5 | fixed (25) |
-| 32 | Engines ("whenever you cast...") come after the cards that would feed them | 8 | 4 | |
+| 32 | Engines ("whenever you cast...") come after the cards that would feed them | 8 | 4 | not reproduced (27); a script slip corrected |
 | 33 | Commander never cast because its "enters" effect is judged too early (The Mimeoplasm) | 1 card, 6 turns | 5 | fixed (26) |
 | 34 | Free spells (discover, cascade) put in hand instead of cast | 2 of 6 | 4 | fixed (26) |
 | 35 | Lands cycled away with four in play | 5 | 4 | fixed (26) |
 | 36 | Fetch land takes a colour the hand does not need | 1 game | 4 | fixed (26) |
-| 37 | Board wipes that are one mode of a spell, or marked "not for random decks", stay in hand | 1 | 4 | |
+| 37 | Board wipes that are one mode of a spell, or marked "not for random decks", stay in hand | 1 | 4 | partly: branch and damage wipes fixed (27); the modal one not reproduced |
 
 ## Fixes
 
@@ -376,3 +376,15 @@ Code: `ComputerUtilCard`, `ChangeZoneAi`, `DestroyAi`, `AnimateAllAi`. Tests: `P
 I put these four in one commit, against my own rule of one at a time: they touch the same few lines and were tested together.
 
 Code: `AiController`, `DiscoverAi`, `PermanentAi`, `ChangeZoneAi`. Tests: `PodManaTest`, `PodSpellTest`.
+
+### 27. Every kind of wipe follows the same rules
+
+- **Behind a "branch"** (game 1015, turn 37): Kirtar's Wrath ("destroy all creatures; threshold: ...") was always cast, with no look at the board. The AI's own 7/7 went down without attacking first.
+- **Damage wipes** (game 1004, turn 42): judged like the others since fix 4, but cast before combat even when the AI's own creatures died with the rest.
+- Both now wait until the doomed creatures have attacked, and a branch wipe is only cast when it is worth it.
+- Item 37, the wipe with two modes that stayed in hand: on a rebuilt board the AI casts it in time, with and without the search. The test stays as a guard, but whatever
+  happened in game 1018 is not explained.
+- Item 32, engines after what feeds them: also played correctly on two rebuilt boards. I corrected the slip the reviewer found (the bonus for "whenever you cast" permanents read the wrong
+  card, so nobody ever got it).
+
+Code: `WipeJudge`, `BranchAi`, `DamageAllAi`, `ComputerUtilAbility`. Tests: `PodWipeTest`, `PodManaTest`.

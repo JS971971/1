@@ -107,4 +107,51 @@ public class PodWipeTest extends PodTest {
         sa.setActivatingPlayer(ai);
         AssertJUnit.assertNotNull(WipeJudge.decide(ai, sa));
     }
+
+    @Test(timeOut = LONG)
+    public void aWipeWithTwoModesIsCastInTime() {
+        // from a real game: seven life, nine mana, Nightmare Unmaking in hand since turn one, and dead a turn later
+        for (final boolean search : new boolean[]{false, true}) {
+            pod("Pod Balanced", search);
+            ai.setLife(7, null);
+            lands(ai, 9, "Swamp");
+            ready("Grizzly Bears", ai);
+            ready("Craw Wurm", a);
+            ready("Craw Wurm", a);
+            inHand("Nightmare Unmaking");
+            inHand("Hill Giant");
+            playTheTurn();
+            AssertJUnit.assertFalse("search " + search, onBattlefield("Craw Wurm"));
+        }
+    }
+
+    @Test(timeOut = LONG)
+    public void whateverTheWipeIsMadeOfTheDoomedAttackFirst() {
+        // from real games: Kirtar's Wrath and a damage wipe before combat, with a 7/7 of the AI's own standing there untapped
+        for (final String wipe : new String[]{"Kirtar's Wrath", "Blasphemous Act", "Day of Judgment"}) {
+            pod("Pod Balanced", false);
+            lands(ai, 9, "Plains", "Mountain");
+            ready("Craw Wurm", ai);
+            for (int i = 0; i < 3; i++) {
+                ready("Shivan Dragon", a).setTapped(true);
+                ready("Air Elemental", b).setTapped(true);
+            }
+            inHand(wipe);
+            playTheTurn();
+            AssertJUnit.assertFalse(wipe, onBattlefield("Shivan Dragon"));
+            AssertJUnit.assertEquals(wipe, 114, a.getLife() + b.getLife() + c.getLife());
+        }
+    }
+
+    @Test(timeOut = LONG)
+    public void aWipeBehindABranchIsJudgedToo() {
+        pod("Pod Balanced", false);
+        lands(ai, 9, "Plains");
+        ready("Shivan Dragon", ai);
+        ready("Shivan Dragon", ai);
+        ready("Runeclaw Bear", a);
+        inHand("Kirtar's Wrath");
+        playTheTurn();
+        AssertJUnit.assertTrue(onBattlefield("Shivan Dragon"));
+    }
 }

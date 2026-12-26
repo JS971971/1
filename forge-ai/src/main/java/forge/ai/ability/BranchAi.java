@@ -7,6 +7,7 @@ import forge.ai.ComputerUtilCard;
 import forge.ai.SpecialAiLogic;
 import forge.ai.SpecialCardAi;
 import forge.ai.SpellAbilityAi;
+import forge.ai.WipeJudge;
 import forge.game.GameEntity;
 import forge.game.card.Card;
 import forge.game.card.CardCollection;
@@ -50,6 +51,11 @@ public class BranchAi extends SpellAbilityAi {
             }
 
             return new AiAbilityDecision(sa.isTargetNumberValid() ? 100 : 0, sa.isTargetNumberValid() ? AiPlayDecision.WillPlay : AiPlayDecision.CantPlayAi);
+        }
+
+        final SpellAbility wipe = WipeJudge.applies(aiPlayer, sa) ? WipeJudge.branchPart(sa) : null;
+        if (wipe != null) {
+            return WipeJudge.decide(aiPlayer, wipe, 0, sa);
         }
 
         // TODO: expand for other cases where the AI is needed to make a decision on a branch
