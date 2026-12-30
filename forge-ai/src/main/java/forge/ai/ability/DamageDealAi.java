@@ -3,6 +3,7 @@ package forge.ai.ability;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import forge.ai.*;
+import forge.ai.simulation.AttackPreview;
 import forge.card.MagicColor;
 import forge.card.mana.ManaCost;
 import forge.game.Game;
@@ -435,6 +436,10 @@ public class DamageDealAi extends DamageAiBase {
         final Card source = sa.getHostCard();
         final Game game = source.getGame();
         List<Card> hPlay = CardLists.filter(getTargetableCards(ai, sa, pl, tgt, activator, source, game), CardPredicates.PLANESWALKERS);
+        if (!mandatory && pl.isOpponentOf(ai)) {
+            // one that stays in play without loyalty (Sanctum Lurker) is not worth a card
+            hPlay = CardLists.filter(hPlay, AttackPreview::isWorthwhilePlaneswalker);
+        }
 
         CardCollection killables = CardLists.filter(hPlay, c -> c.getSVar("Targeting").equals("Dies")
                 || (ComputerUtilCombat.getEnoughDamageToKill(c, d, source, false, noPrevention) <= d)

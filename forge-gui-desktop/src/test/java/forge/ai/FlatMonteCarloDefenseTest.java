@@ -59,6 +59,8 @@ public class FlatMonteCarloDefenseTest extends AITest {
         combat.addAttacker(attacker, ai);
         combat.addBlocker(attacker, blocker);
         combat.setBlocked(attacker, true);
+        combat.orderBlockersForDamageAssignment(); // without these two nobody deals combat damage
+        combat.orderAttackersForDamageAssignment();
         return combat;
     }
 

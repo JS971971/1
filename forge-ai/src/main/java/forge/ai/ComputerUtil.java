@@ -24,6 +24,7 @@ import forge.ai.ability.ProtectAi;
 import forge.ai.ability.SacrificeWorth;
 import forge.ai.ability.TokenAi;
 import forge.ai.simulation.ElfLoop;
+import forge.ai.simulation.LandfallGuard;
 import forge.ai.simulation.OpeningHand;
 import forge.ai.simulation.RampPlan;
 import forge.card.CardStateName;
@@ -1402,6 +1403,14 @@ public class ComputerUtil {
                     return true;
                 }
             } else if (!card.getController().getCreaturesInPlay().isEmpty()) {
+                return true;
+            }
+        }
+
+        // a landfall permanent goes before the land drop that triggers it (Admonition Angel): the second main phase is too late
+        if (ai.getGame().getPhaseHandler().is(PhaseType.MAIN1, ai) && LandfallGuard.kind(card) == LandfallGuard.Kind.VALUE) {
+            final CardCollection lands = ComputerUtilAbility.getAvailableLandsToPlay(ai.getGame(), ai);
+            if (lands != null && !lands.isEmpty()) {
                 return true;
             }
         }

@@ -7,6 +7,8 @@ import org.apache.commons.lang3.StringUtils;
 
 import forge.LobbyPlayer;
 import forge.ai.AIOption;
+import forge.ai.AiProfileUtil;
+import forge.ai.LobbyPlayerAi;
 import forge.deck.CardPool;
 import forge.deck.Deck;
 import forge.deck.DeckFormat;
@@ -725,6 +727,17 @@ public abstract class GameLobby implements IHasGameType {
             if (isAI) {
                 String aiProfileOverride = slot.getAiProfile();
                 lobbyPlayer = GamePlayerUtil.createAiPlayer(name, avatar, sleeve, aiOptions, aiProfileOverride);
+                // a character goes by its own name, whatever the seat was called
+                final String character = AiProfileUtil.getCharacter(((LobbyPlayerAi) lobbyPlayer).getAiProfile());
+                if (character != null) {
+                    int same = 1;
+                    for (final RegisteredPlayer other : players) {
+                        if (other.getPlayer().getName().equals(same == 1 ? character : character + " " + same)) {
+                            same++;
+                        }
+                    }
+                    lobbyPlayer.setName(same == 1 ? character : character + " " + same);
+                }
             } else {
                 boolean setNameNow = false;
                 if (!hasNameBeenSet && slot.getType() == LobbySlotType.LOCAL) {

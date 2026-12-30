@@ -17,6 +17,7 @@ import com.google.common.collect.ImmutableSet;
 import forge.Forge;
 import forge.Graphics;
 import forge.ai.AIOption;
+import forge.ai.AiProfileUtil;
 import forge.assets.FSkin;
 import forge.assets.FSkinFont;
 import forge.assets.FSkinImage;
@@ -41,6 +42,7 @@ import forge.itemmanager.DeckManager;
 import forge.localinstance.properties.ForgePreferences;
 import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.model.FModel;
+import forge.player.SeatProfiles;
 import forge.toolbox.FComboBox;
 import forge.toolbox.FContainer;
 import forge.toolbox.FEvent;
@@ -93,6 +95,7 @@ public class PlayerPanel extends FContainer {
     private final FLabel btnPlanarDeck      = new FLabel.ButtonBuilder().text(Forge.getLocalizer().getMessage("lblPlanarDeckRandomGenerated")).build();
     private final FLabel btnVanguardAvatar  = new FLabel.ButtonBuilder().text(Forge.getLocalizer().getMessage("lblVanguardAvatarRandom")).build();
     private final FLabel btnCommanderPick   = new FLabel.ButtonBuilder().text("").build();
+    private final FLabel btnAiProfile       = new FLabel.ButtonBuilder().text("").build();
 
     // Commander variant: the chosen commander deck, who may lead it, and the commander(s) picked
     // instead of its default (null = the default). The pick applies to the next match only.
@@ -323,6 +326,20 @@ public class PlayerPanel extends FContainer {
             Forge.openScreen(lstVanguardAvatars);
         });
 
+        add(btnAiProfile);
+        btnAiProfile.setCommand(e -> GuiChoose.oneOrNone("Who plays here?", AiProfileUtil.getAvailableProfiles(), chosen -> {
+            if (chosen != null) {
+                SeatProfiles.set(index, chosen);
+                screen.getLobby().getSlot(index).setAiProfile(chosen);
+                final String character = AiProfileUtil.getCharacter(chosen);
+                if (character != null) {
+                    setPlayerName(character);
+                }
+                updateAiProfileButton();
+            }
+        }));
+        updateAiProfileButton();
+
         if (mayEdit == mayEdit0) {
             updateVariantControlsVisibility();
         }
@@ -491,7 +508,21 @@ public class PlayerPanel extends FContainer {
         }
         if (btnVanguardAvatar.isVisible()) {
             btnVanguardAvatar.setBounds(x, y, w, fieldHeight);
+            y += dy;
         }
+        if (btnAiProfile.isVisible()) {
+            btnAiProfile.setBounds(x, y, w, fieldHeight);
+        }
+    }
+
+    /** The AI profile picked for this seat, or null for the one from the settings. */
+    public String getAiProfile() {
+        return SeatProfiles.get(index);
+    }
+
+    private void updateAiProfileButton() {
+        final String profile = getAiProfile();
+        btnAiProfile.setText("AI: " + (profile != null ? profile : prefs.getPref(FPref.UI_CURRENT_AI_PROFILE)));
     }
 
     public float getPreferredHeight() {
@@ -514,6 +545,9 @@ public class PlayerPanel extends FContainer {
             rows++;
         }
         if (btnVanguardAvatar.isVisible()) {
+            rows++;
+        }
+        if (btnAiProfile.isVisible()) {
             rows++;
         }
         if (devModeSwitch.isVisible()) {
@@ -916,6 +950,7 @@ public class PlayerPanel extends FContainer {
         // The commander can be picked for local humans and AI players alike
         btnCommanderPick.setVisible(isCommanderApplied && mayEdit && hasCommanderChoices
                 && (type == LobbySlotType.LOCAL || type == LobbySlotType.AI));
+        btnAiProfile.setVisible(type == LobbySlotType.AI && mayEdit);
     }
 
     /** Works out who may lead a newly chosen commander deck; an earlier pick is kept only for the same deck. */

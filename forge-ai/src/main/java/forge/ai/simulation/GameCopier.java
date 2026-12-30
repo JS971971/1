@@ -21,8 +21,11 @@ import forge.game.player.RegisteredPlayer;
 import forge.game.spellability.SpellAbility;
 import forge.game.spellability.SpellAbilityStackInstance;
 import forge.game.staticability.StaticAbility;
+import forge.game.replacement.ReplacementEffect;
+import forge.game.trigger.Trigger;
 import forge.game.trigger.TriggerType;
 import forge.game.zone.PlayerZoneBattlefield;
+import forge.game.zone.Zone;
 import forge.game.zone.ZoneType;
 import forge.item.PaperCard;
 
@@ -173,6 +176,7 @@ public class GameCopier {
             // a commander whose owner left the game ceased to exist, but the damage it dealt is still recorded
             origPlayer.copyCommandersToSnapshot(newPlayer, c -> (Card) lenient.map(c));
             origPlayer.copyKnownTopCardToSnapshot(newPlayer, gameObjectMap::map);
+            origPlayer.copyTurnHistoryToSnapshot(newPlayer, e -> e instanceof Card ? (GameEntity) lenient.map((Card) e) : playerMap.get(e));
             origPlayer.copyEffectCardsToSnapshot(newPlayer, gameObjectMap::map);
             ((PlayerZoneBattlefield) newPlayer.getZone(ZoneType.Battlefield)).setTriggers(true);
         }
@@ -195,7 +199,10 @@ public class GameCopier {
                         if (o instanceof SpellAbility) {
                             continue;
                         }
-                        c.addRemembered(find((GameObject) o));
+                        final GameObject mapped = o instanceof Card ? lenient.map((Card) o) : find((GameObject) o);
+                        if (mapped != null) { // else a card that is gone but still names its last zone
+                            c.addRemembered(mapped);
+                        }
                     } else {
                         System.err.println(c + " Remembered: " + o + "/" + o.getClass());
                         c.addRemembered(o);
@@ -364,7 +371,6 @@ public class GameCopier {
             for (Card card : cards) {
                 addCard(newGame, zone, card, aiPlayer);
             }
-            // TODO CardsAddedThisTurn is now messed up
         }
         gameObjectMap = new CopiedGameObjectMap(newGame);
 
@@ -424,6 +430,33 @@ public class GameCopier {
         }
 
         copyLeftThisTurn(newGame, aiPlayer);
+        copyZoneHistory();
+    }
+
+    private void copyZoneHistory() {
+        try {
+            for (final Map.Entry<Player, Player> e : playerMap.entrySet()) {
+                for (final ZoneType zone : ZONES) {
+                    final Zone from = e.getKey().getZone(zone);
+                    final Zone to = e.getValue().getZone(zone);
+                    if (from != null && to != null) {
+                        to.copyTurnHistoryFrom(from, this::copyOf);
+                    }
+                }
+            }
+        } catch (final RuntimeException e) {
+            // history is a refinement: the copy is good without it
+        }
+    }
+
+    /** The copy of a card, also when all that is left of it is its last known information. */
+    private Card copyOf(final Card card) {
+        final Card known = cardMap.get(card);
+        if (known != null) {
+            return known;
+        }
+        final Card now = origGame.findById(card.getId());
+        return now == null ? null : cardMap.get(now);
     }
 
     /**
@@ -517,6 +550,21 @@ public class GameCopier {
                 newCard.addSpellAbility(saCopy);
             } else {
                 System.err.println(sa.toString());
+            }
+        }
+        if (c.isImmutable()) {
+            // Effects and emblems: what they do is mostly in their triggers (the monarch's card, an emblem's "whenever") and
+            // replacement effects (a fog). Without them the copied game plays on as if the effect did nothing.
+            newCard.setSVars(c.getSVars());
+            if (newCard.getTriggers().isEmpty()) {
+                for (final Trigger t : c.getTriggers()) {
+                    newCard.addTrigger(t.copy(newCard, true));
+                }
+            }
+            if (newCard.getReplacementEffects().isEmpty()) {
+                for (final ReplacementEffect re : c.getReplacementEffects()) {
+                    newCard.addReplacementEffect(re.copy(newCard, true));
+                }
             }
         }
 

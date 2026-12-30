@@ -881,12 +881,18 @@ public class CardState implements GameObject, IHasSVars, ITranslatable {
         if (typeWithChanges.isBattle()) flags |= 4;
         if (typeWithChanges.isSaga()) flags |= 8;
         if (rulesHost) {
-            if (type.hasSubtype("Adventure")) flags |= 16;
-            if (type.hasSubtype("Omen")) flags |= 32;
+            // spell subtypes, never creature types: no need to go through hasSubtype's creature type checks here
+            final java.util.Collection<String> subtypes = type.getSubtypes();
+            if (!subtypes.isEmpty()) {
+                if (subtypes.contains("Adventure")) flags |= 16;
+                if (subtypes.contains("Omen")) flags |= 32;
+            }
             // Card.updateReplacementEffects
-            if (card.getCounters(CounterEnumType.SHIELD) > 0) flags |= 64;
-            if (card.getCounters(CounterEnumType.STUN) > 0) flags |= 128;
-            if (card.getCounters(CounterEnumType.FINALITY) > 0) flags |= 256;
+            if (card.hasCounters()) {
+                if (card.getCounters(CounterEnumType.SHIELD) > 0) flags |= 64;
+                if (card.getCounters(CounterEnumType.STUN) > 0) flags |= 128;
+                if (card.getCounters(CounterEnumType.FINALITY) > 0) flags |= 256;
+            }
         }
         return flags;
     }

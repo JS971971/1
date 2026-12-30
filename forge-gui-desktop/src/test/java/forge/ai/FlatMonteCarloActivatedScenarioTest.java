@@ -71,6 +71,8 @@ public class FlatMonteCarloActivatedScenarioTest extends AITest {
         combat.addAttacker(bears, opp);
         combat.addBlocker(bears, giant);
         combat.setBlocked(bears, true);
+        combat.orderBlockersForDamageAssignment(); // without these two nobody deals combat damage
+        combat.orderAttackersForDamageAssignment();
         final String play = nextPlay(PhaseType.COMBAT_DECLARE_BLOCKERS, combat);
         AssertJUnit.assertEquals("the Bears die to the Giant without it", "Giant Growth", play);
     }
@@ -87,6 +89,8 @@ public class FlatMonteCarloActivatedScenarioTest extends AITest {
         combat.addAttacker(wurm, opp);
         combat.addBlocker(wurm, bears);
         combat.setBlocked(wurm, true);
+        combat.orderBlockersForDamageAssignment(); // without these two nobody deals combat damage
+        combat.orderAttackersForDamageAssignment();
         final String play = nextPlay(PhaseType.COMBAT_DECLARE_BLOCKERS, combat);
         AssertJUnit.assertNull("a 6/4 beats a 2/2 without help, the Growth is worth more later (the AI chose " + play + ")", play);
     }
@@ -102,6 +106,8 @@ public class FlatMonteCarloActivatedScenarioTest extends AITest {
         combat.addAttacker(dragon, opp);
         combat.addBlocker(dragon, blocker);
         combat.setBlocked(dragon, true);
+        combat.orderBlockersForDamageAssignment(); // without these two nobody deals combat damage
+        combat.orderAttackersForDamageAssignment();
         final String play = nextPlay(PhaseType.COMBAT_DECLARE_BLOCKERS, combat);
         AssertJUnit.assertNull("the dragon already wins, pumping only spends mana (the AI chose " + play + ")", play);
     }

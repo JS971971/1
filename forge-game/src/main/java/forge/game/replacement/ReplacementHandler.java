@@ -176,7 +176,10 @@ public class ReplacementHandler {
                 }
             }
             return true;
-        }, affectedCard != null && affectedCard.isInZone(ZoneType.Sideboard));
+        }, affectedCard != null && affectedCard.isInZone(ZoneType.Sideboard),
+                // CR 113.6: in a library a card's abilities only matter for moving the card itself. Every other event would
+                // look at several hundred cards for nothing in a Commander game, thousands of times per turn.
+                event == ReplacementType.Moved);
 
         if (affectedLKI != null) {
             // need to set the Host Card there so it is not connected to LKI anymore?

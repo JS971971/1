@@ -190,7 +190,35 @@ public enum AiProps {
     FLAT_MC_LAND_CHOICE("true"),
     /** Plan the next land drops against the colours and costs of the hand and the commander (see LandPlanner). */
     LAND_PLANNER("true"),
-    FLAT_MC_REACTIVE("true");
+    FLAT_MC_REACTIVE("true"),
+    /** Try a play on a copy of the game before making it, and do without the ones that would do nothing. */
+    PREVIEW_PLAYS("true"),
+    /** Samples played at the same time: 0 = as many as the device can take, 1 = one after the other. */
+    FLAT_MC_THREADS("0"),
+    // Games with several opponents (Commander pods); none of these does anything in a duel. See simulation.TableView.
+    /** Look at the whole table: every opponent's turn is played out, and the leader's board counts for more. */
+    TABLE_AWARE("true"),
+    /** Percent: how much opponents' life totals and knocking a player out matter (0-400). */
+    TABLE_AGGRESSION("100"),
+    /** Percent of the attention that goes to the strongest opponent (0-100, about 33 = everyone alike). */
+    TABLE_THREAT_FOCUS("60"),
+    /** Opponents' turns played out before a line is scored: 0 = as many as the device can take. */
+    TABLE_LOOKAHEAD_TURNS("0"),
+    // Getting on with the others at a table of three or more. See politics.TablePolitics.
+    /** Remember who did what to whom, stop whoever runs away with the game, make and keep promises. */
+    POLITICS("true"),
+    /** Percent: how much is held against those who hurt the AI (0-300, 0 = nothing). */
+    POLITICS_GRUDGE("100"),
+    /** How readily the AI lets somebody off who asks for it (0-100). */
+    POLITICS_MERCY("50"),
+    /** How likely the AI keeps its word when breaking it would pay (0-100). */
+    POLITICS_LOYALTY("85"),
+    /** How often the AI says something (0-100, 0 = never unless asked). */
+    POLITICS_TALK("50"),
+    /** Which lines it says: plain, proud, calm, charming, gruff or dry. */
+    POLITICS_VOICE("plain"),
+    /** The name of the character; a profile with a name remembers earlier games. */
+    POLITICS_CHARACTER("");
     // Experimental features, must be promoted or removed after extensive testing and, ideally, defaulting
     // <-- There are no experimental options here -->
 

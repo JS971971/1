@@ -50,7 +50,7 @@ public final class ImageKeys {
     public static String ADVENTURE_CARD_PICS_DIR;
     private static Map<String, String> CACHE_CARD_PICS_SUBDIR;
 
-    private static Map<String, Boolean> editionImageLookup = new HashMap<>();
+    private static Map<String, Boolean> editionImageLookup = new java.util.concurrent.ConcurrentHashMap<>();
 
     private static final Map<String, Set<String>> editionAlias = new ConcurrentHashMap<>();
     private static final Set<String> toFind = Collections.newSetFromMap(new ConcurrentHashMap<>());

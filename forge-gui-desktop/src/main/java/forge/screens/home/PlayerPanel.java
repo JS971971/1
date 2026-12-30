@@ -36,6 +36,7 @@ import forge.localinstance.properties.ForgePreferences;
 import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.localinstance.skin.FSkinProp;
 import forge.model.FModel;
+import forge.player.SeatProfiles;
 import forge.screens.deckeditor.CDeckEditorUI;
 import forge.screens.deckeditor.controllers.CEditorVariant;
 import forge.screens.home.sanctioned.AvatarSelector;
@@ -505,7 +506,8 @@ public class PlayerPanel extends FPanel {
         for (final String profile : aiProfiles) {
             aiPickerComboBox.addItem(profile);
         }
-        aiPickerComboBox.setSelectedItem(FPref.UI_CURRENT_AI_PROFILE.getDefault());
+        final String lastTime = SeatProfiles.get(index);
+        aiPickerComboBox.setSelectedItem(lastTime != null ? lastTime : FPref.UI_CURRENT_AI_PROFILE.getDefault());
         aiPickerComboBox.setEnabled(true);
     }
 
@@ -542,6 +544,11 @@ public class PlayerPanel extends FPanel {
 
             if (selection != null) {
                 setAiProfile(selection.toString());
+                SeatProfiles.set(index, selection.toString());
+                final String character = AiProfileUtil.getCharacter(selection.toString());
+                if (character != null && radioAi.isSelected()) {
+                    setPlayerName(character);
+                }
                 lobby.changePlayerFocus(index);
                 lobby.firePlayerChangeListener(index);
             }

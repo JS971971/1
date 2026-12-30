@@ -288,6 +288,12 @@ public class InputPassPriority extends InputSyncronizedBase {
         });
     }
 
+    /** Nothing asks for a player here, so a click on a portrait is for talking to them (see TablePolitics). */
+    @Override
+    protected void onPlayerSelected(final Player selected, final ITriggerEvent triggerEvent) {
+        getController().talkTo(selected);
+    }
+
     /** {@inheritDoc} */
     @Override
     protected final void onCancel() {

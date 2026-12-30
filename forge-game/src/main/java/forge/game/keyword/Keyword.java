@@ -298,7 +298,7 @@ public enum Keyword {
         return getKeywordDetails(k).getKey();
     }
 
-    private static final Map<String, Set<Keyword>> cardKeywordSetLookup = new HashMap<>();
+    private static final Map<String, Set<Keyword>> cardKeywordSetLookup = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** Forgets a card's keywords, after its script changes while the game is running. */
     public static void forgetKeywordSet(String cardName) {

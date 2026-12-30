@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 
 /**
  * Holds default AI personality profile values in an enum.
@@ -88,6 +89,38 @@ public class AiProfileUtil {
         for (String profile : availableProfiles) {
             loadedProfiles.put(profile, loadProfile(profile));
         }
+        PodStyles.addMissing(loadedProfiles);
+    }
+
+    /**
+     * Characters the user made: one short file each, with the profile it builds on (BASE=Pod Aggressive) and the settings
+     * that differ. The file name is the character's name.
+     */
+    public static void loadUserCharacters(final File dir) {
+        final File[] files = dir.listFiles((d, name) -> name.endsWith(AI_PROFILE_EXT));
+        if (files == null) {
+            return;
+        }
+        for (final File file : files) {
+            final String name = file.getName().substring(0, file.getName().length() - AI_PROFILE_EXT.length()).trim();
+            String base = "Pod Balanced";
+            for (final String line : FileUtil.readFile(file)) {
+                if (line.startsWith("BASE=")) {
+                    base = line.substring("BASE=".length()).trim();
+                }
+            }
+            final Map<AiProps, String> profile = new HashMap<>(loadedProfiles.getOrDefault(base, loadedProfiles.getOrDefault("Pod Balanced", new HashMap<>())));
+            profile.put(AiProps.POLITICS_CHARACTER, name);
+            readProperties(FileUtil.readFile(file), profile);
+            loadedProfiles.put(name, profile);
+        }
+    }
+
+    /** The name of the character a profile stands for, or null when it is only a way to play. */
+    public static String getCharacter(final String profile) {
+        final Map<AiProps, String> settings = profile == null ? null : loadedProfiles.get(profile);
+        final String name = settings == null ? null : settings.get(AiProps.POLITICS_CHARACTER);
+        return name == null || name.isEmpty() ? null : name;
     }
     
     /**
@@ -97,7 +130,11 @@ public class AiProfileUtil {
     private static Map<AiProps, String> loadProfile(final String profileName) {
         Map<AiProps, String> profileMap = new HashMap<>();
 
-        List<String> lines = FileUtil.readFile(buildFileName(profileName));
+        readProperties(FileUtil.readFile(buildFileName(profileName)), profileMap);
+        return profileMap;
+    }
+
+    private static void readProperties(final List<String> lines, final Map<AiProps, String> profileMap) {
         for (String line : lines) {
             if (line.startsWith("#") || line.length() == 0) {
                 continue;
@@ -116,8 +153,6 @@ public class AiProfileUtil {
                 profileMap.put(prop, "");
             }
         }
-
-        return profileMap;
     }
 
     public static String getProperty(final Player p, final AiProps propName) {
@@ -174,6 +209,16 @@ public class AiProfileUtil {
                 if (child.endsWith(AI_PROFILE_EXT)) {
                     availableProfiles.add(child.substring(0, child.length() - AI_PROFILE_EXT.length()));
                 }
+            }
+        }
+        for (final String style : PodStyles.names()) {
+            if (loadedProfiles.containsKey(style) && !availableProfiles.contains(style)) {
+                availableProfiles.add(style);
+            }
+        }
+        for (final String own : new TreeSet<>(loadedProfiles.keySet())) {
+            if (!availableProfiles.contains(own)) {
+                availableProfiles.add(own);
             }
         }
 

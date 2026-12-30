@@ -5,9 +5,12 @@ import forge.LobbyPlayer;
 import forge.StaticData;
 import forge.ai.AIOption;
 import forge.ai.AvailableActions;
+import forge.ai.politics.TablePolitics;
 import forge.game.GameState;
 import forge.ai.PlayerControllerAi;
 import forge.game.undo.UndoManager;
+import forge.gamemodes.match.TableTalk;
+import forge.gamemodes.match.TableTalkDialog;
 import forge.gamemodes.net.ProtocolGuiGame;
 import forge.card.*;
 import forge.card.mana.ManaCost;
@@ -102,6 +105,7 @@ import org.apache.commons.lang3.tuple.Pair;
 import java.io.*;
 import java.util.*;
 import java.util.Map.Entry;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -111,7 +115,7 @@ import java.util.stream.Collectors;
  * <p>
  * Handles phase skips for now.
  */
-public class PlayerControllerHuman extends PlayerController implements IGameController, IHasForgeLog {
+public class PlayerControllerHuman extends PlayerController implements IGameController, IHasForgeLog, TablePolitics.Negotiator {
 
     /**
      * Cards this player may look at right now, for example when searching a
@@ -4038,6 +4042,34 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
             case ACCEPT -> DrawOfferCoordinator.respond(getGame(), player, true);
             case DECLINE -> DrawOfferCoordinator.respond(getGame(), player, false);
         }
+    }
+
+    @Override
+    public void tableTalk(final TableTalk what) {
+        // the dialogs wait for an answer, so not on the UI thread
+        getGame().getAction().invoke(() -> TableTalkDialog.show(this, what));
+    }
+
+    private final AtomicBoolean talking = new AtomicBoolean();
+
+    /** An opponent's portrait was clicked while nothing asks for a player: talk to them, if they are the kind that answers. */
+    public void talkTo(final Player who) {
+        if (!TableTalkDialog.canTalkTo(this, who) || !talking.compareAndSet(false, true)) {
+            return;
+        }
+        getGame().getAction().invoke(() -> {
+            try {
+                TableTalkDialog.talkTo(this, who);
+            } finally {
+                talking.set(false);
+            }
+        });
+    }
+
+    @Override
+    public boolean considerOffer(final String from, final String offer) {
+        return getGui().showConfirmDialog("\"" + offer + "\"\n\nNeither of you attacks the other for one turn each.",
+                from, "Accept", "Decline");
     }
 
     @Override

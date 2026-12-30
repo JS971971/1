@@ -223,6 +223,7 @@ public class ForgePreferences extends AbstractPreferences<ForgePreferences.FPref
         SUBMENU_UTILITIES ("false"),
 
         UI_CURRENT_AI_PROFILE ("Default"),
+        UI_SEAT_AI_PROFILES (""),
         MATCH_AI_SIDEBOARDING_MODE("AI"),
         MATCH_AI_TIMEOUT("5"),
         MATCH_AI_FLAT_MONTE_CARLO("true"),

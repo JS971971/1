@@ -20,6 +20,7 @@ package forge.ai;
 import com.google.common.collect.Iterables;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
+import forge.ai.simulation.AttackPreview;
 import forge.game.Game;
 import forge.game.GameEntity;
 import forge.game.ability.AbilityKey;
@@ -2296,6 +2297,9 @@ public class ComputerUtilCombat {
         return maxDamage + 1;
     }
 
+    /** More damage than anything deals: for permanents that no damage gets rid of. */
+    private static final int NEVER_DIES = 1000;
+
     // the amount of damage needed to kill the creature (for AI)
     /**
      * <p>
@@ -2305,6 +2309,9 @@ public class ComputerUtilCombat {
      * @return a int.
      */
     public final static int getDamageToKill(final Card c, boolean withShields) {
+        if (AttackPreview.cannotDieOfDamage(c)) {
+            return NEVER_DIES; // a planeswalker with Sanctum Lurker on its side
+        }
         int damageShield = withShields ? c.getPreventNextDamageTotalShields() : 0;
         int killDamage = c.getExcessDamageValue(false);
 

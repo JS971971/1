@@ -490,7 +490,7 @@ public class ComputerUtilCost {
      * @return true, if successful
      */
     public static boolean checkSacrificeCost(final Player ai, final Cost cost, final Card source, final SpellAbility sourceAbility, final boolean important) {
-        if (cost == null) {
+        if (cost == null || finishesOpponent(ai, source, sourceAbility)) {
             return true;
         }
         for (final CostPart part : cost.getCostParts()) {
@@ -581,6 +581,22 @@ public class ComputerUtilCost {
      *            the source
      * @return true, if successful
      */
+    /** Damage or life loss that takes an opponent out of the game: worth any two Mountains (Fireblast). */
+    private static boolean finishesOpponent(final Player ai, final Card source, final SpellAbility sa) {
+        if (sa == null || source == null || sa.getApi() != ApiType.DealDamage && sa.getApi() != ApiType.LoseLife || !sa.usesTargeting()) {
+            return false;
+        }
+        final boolean damage = sa.getApi() == ApiType.DealDamage;
+        final int amount = AbilityUtils.calculateAmount(source, sa.getParam(damage ? "NumDmg" : "LifeAmount"), sa);
+        for (final Player opp : ai.getOpponents()) {
+            if (amount >= opp.getLife() && opp.canLoseLife() && !opp.cantLoseForZeroOrLessLife() && sa.canTarget(opp)
+                    && (!damage || ComputerUtilCombat.predictDamageTo(opp, amount, source, false) >= opp.getLife())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static boolean checkSacrificeCost(final Player ai, final Cost cost, final Card source, final SpellAbility sourceAbility) {
         return checkSacrificeCost(ai, cost, source, sourceAbility, true);
     }

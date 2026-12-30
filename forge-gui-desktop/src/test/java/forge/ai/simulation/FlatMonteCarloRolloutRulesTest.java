@@ -49,10 +49,10 @@ public class FlatMonteCarloRolloutRulesTest extends FlatMcTestBase {
 
     /** A lethal Lava Axe into an untapped Counterspell: every card the opponent can be dealt is one. */
     private FlatMonteCarloPicker.Result axeIntoCounterspell(final boolean opponentResponses) {
-        return axeIntoCounterspell(opponentResponses, null);
+        return axeIntoCounterspell(opponentResponses, null, 1);
     }
 
-    private FlatMonteCarloPicker.Result axeIntoCounterspell(final boolean opponentResponses, final String aiCreature) {
+    private FlatMonteCarloPicker.Result axeIntoCounterspell(final boolean opponentResponses, final String aiCreature, final int workers) {
         setUpGame();
         if (aiCreature != null) {
             put(aiCreature, ai, ZoneType.Battlefield);
@@ -71,6 +71,7 @@ public class FlatMonteCarloRolloutRulesTest extends FlatMcTestBase {
         final FlatMonteCarloPicker.Config cfg = FlatMonteCarloPicker.Config.fromProfile(
                 ((PlayerControllerAi) ai.getController()).getAi(), ai);
         cfg.opponentResponses = opponentResponses;
+        cfg.workers = workers;
         cfg.budgetNanos = TimeUnit.SECONDS.toNanos(10);
         // on the AI's turn passing is only compared when there is an instant to hold, so RESPOND mode (which always
         // compares passing) is not wanted here: a second play gives the comparison its other line
@@ -90,6 +91,21 @@ public class FlatMonteCarloRolloutRulesTest extends FlatMcTestBase {
     }
 
     @Test(timeOut = 120000)
+    public void severalThreadsFindTheSameWin() {
+        final FlatMonteCarloPicker.Result r = axeIntoCounterspell(false, null, 3);
+        assertEquals(r.reason, "wins", String.valueOf(r));
+        assertEquals(r.choice.getHostCard().getName(), "Lava Axe", String.valueOf(r));
+        assertTrue(r.rollouts >= FlatMonteCarloPicker.WIN_CONFIRM_SAMPLES, "a win is confirmed: " + r);
+        assertTrue(r.rollouts <= 3 * (FlatMonteCarloPicker.WIN_CONFIRM_SAMPLES + 1), "and ends the search: " + r);
+    }
+
+    @Test(timeOut = 120000)
+    public void severalThreadsSeeTheCounterspellToo() {
+        final FlatMonteCarloPicker.Result r = axeIntoCounterspell(true, null, 3);
+        assertNotEquals(r.reason, "wins", String.valueOf(r));
+    }
+
+    @Test(timeOut = 120000)
     public void theOpponentCountersItInTheRollouts() {
         final FlatMonteCarloPicker.Result r = axeIntoCounterspell(true);
         assertNotEquals(r.reason, "wins", String.valueOf(r));
@@ -98,7 +114,7 @@ public class FlatMonteCarloRolloutRulesTest extends FlatMcTestBase {
     /** Prowess goes on the stack above the spell: the opponent must still get to counter the spell beneath it. */
     @Test(timeOut = 120000)
     public void aCastTriggerOnTopDoesNotHideTheSpellFromTheOpponent() {
-        final FlatMonteCarloPicker.Result r = axeIntoCounterspell(true, "Monastery Swiftspear");
+        final FlatMonteCarloPicker.Result r = axeIntoCounterspell(true, "Monastery Swiftspear", 1);
         assertNotEquals(r.reason, "wins", String.valueOf(r));
     }
 
