@@ -17,6 +17,8 @@
  */
 package forge.gui.card;
 
+import com.google.common.io.ByteStreams;
+
 import forge.card.CardRules;
 import forge.localinstance.properties.ForgeConstants;
 import forge.util.FileUtil;
@@ -121,7 +123,7 @@ public final class CardScriptInfo {
             final ZipEntry entry = zip.getEntry(path);
             if (entry != null) {
                 try (InputStream in = zip.getInputStream(entry)) {
-                    return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+                    return new String(ByteStreams.toByteArray(in), StandardCharsets.UTF_8);
                 }
             }
         } catch (final IOException ex) {

@@ -2,6 +2,8 @@
 
 On the desktop you can make a card without writing any script. Open the **Workshop** tab and press **New card**, or pick a card in the catalog and press **Copy** to make your own version of it.
 
+On a phone or tablet it is **Card Creator** in the main menu, with the same form. Tap a card you made to change it.
+
 Fill in the form and watch the card on the right. The line at the bottom says what is still missing. **Save card** puts the card in the deck editor right away, without a restart.
 
  - **Abilities by name** covers keywords: tick the common ones, or type others such as `ward 2, cycling 1 R`.

@@ -11,8 +11,13 @@ import org.jupnp.UpnpServiceConfiguration;
 import org.lwjgl.glfw.GLFW;
 
 import javax.imageio.ImageIO;
+import javax.swing.JFileChooser;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.Desktop;
+import java.awt.EventQueue;
 import java.awt.Font;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.SplashScreen;
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -32,6 +37,7 @@ import java.util.EnumSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
+import java.util.function.Consumer;
 
 public class Main {
     private static final String versionString = BuildInfo.getVersionString();
@@ -190,6 +196,44 @@ public class Main {
         @Override
         public void requestFileAcces() {
 
+        }
+
+        @Override
+        public boolean canPickPicture() {
+            return !OperatingSystem.isMac(); //a file window next to the game's own one doesn't work there
+        }
+
+        @Override
+        public void pickPicture(File saveTo, float ratio, int maxWidth, Consumer<String> callback) {
+            EventQueue.invokeLater(() -> {
+                final JFileChooser chooser = new JFileChooser();
+                chooser.setDialogTitle("Choose a picture");
+                chooser.setFileFilter(new FileNameExtensionFilter("Pictures (jpg, png, gif, bmp)", "jpg", "jpeg", "png", "gif", "bmp"));
+                if (chooser.showOpenDialog(null) != JFileChooser.APPROVE_OPTION) {
+                    callback.accept("");
+                    return;
+                }
+                try {
+                    final BufferedImage from = ImageIO.read(chooser.getSelectedFile());
+                    if (from == null) {
+                        callback.accept("try a JPG or PNG.");
+                        return;
+                    }
+                    final int w = Math.max(1, Math.min(from.getWidth(), Math.round(from.getHeight() * ratio)));
+                    final int h = Math.max(1, Math.min(from.getHeight(), Math.round(from.getWidth() / ratio)));
+                    final int x = (from.getWidth() - w) / 2, y = (from.getHeight() - h) / 2;
+                    final int outW = Math.min(maxWidth, w), outH = Math.max(1, Math.round(outW / ratio));
+                    final BufferedImage out = new BufferedImage(outW, outH, BufferedImage.TYPE_INT_RGB);
+                    final Graphics2D g = out.createGraphics();
+                    g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+                    g.drawImage(from, 0, 0, outW, outH, x, y, x + w, y + h, null);
+                    g.dispose();
+                    ImageIO.write(out, "jpg", saveTo);
+                    callback.accept(null);
+                } catch (IOException e) {
+                    callback.accept(String.valueOf(e.getMessage()));
+                }
+            });
         }
 
         @Override

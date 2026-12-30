@@ -1107,7 +1107,10 @@ public class CardImageRenderer {
             g.drawRect(BORDER_THICKNESS, Color.BLACK, x, y, w, h);
             return;
         }
-        if (Forge.enableUIMask.equals("Art") || cv.useCardArt()) {
+        final FImageComplex ownArt = CustomCardArt.get(altState && cv.hasAlternateState() ? cv.getAlternateState().getImageKey() : cv.getCurrentState().getImageKey());
+        if (ownArt != null) { //the picture the player chose for a card of their own
+            g.drawImage(ownArt, x, y, w, h);
+        } else if (Forge.enableUIMask.equals("Art") || cv.useCardArt()) {
             FImageComplex cardArt = CardRenderer.getCardArt(cv);
             FImageComplex altArt = cardArt;
             boolean isHidden = (cv.getCurrentState().getImageKey().equals(ImageKeys.getTokenKey(ImageKeys.HIDDEN_CARD))

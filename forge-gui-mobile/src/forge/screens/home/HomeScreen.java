@@ -20,6 +20,7 @@ import forge.gamemodes.tutorial.HowToPlay;
 import forge.gui.FThreads;
 import forge.screens.FScreen;
 import forge.screens.achievements.AchievementsScreen;
+import forge.screens.creator.CardCreatorScreen;
 import forge.screens.online.OnlineMenu.OnlineScreen;
 import forge.screens.planarconquest.ConquestMenu;
 import forge.screens.quest.QuestMenu;
@@ -103,14 +104,19 @@ public class HomeScreen extends FScreen {
             }
             Forge.openScreen(deckManager);
         });
-        addButton(Forge.getLocalizer().getMessage("lblAchievements"), e -> {
+        addButton("Card Creator", e -> {
             activeButtonIndex = 4;
             Forge.lastButtonIndex = activeButtonIndex;
+            Forge.openScreen(new CardCreatorScreen());
+        });
+        addButton(Forge.getLocalizer().getMessage("lblAchievements"), e -> {
+            activeButtonIndex = 5;
+            Forge.lastButtonIndex = 4;
             AchievementsScreen.show();
         });
         addButton(Forge.getLocalizer().getMessage("lblSettings"), e -> {
-            activeButtonIndex = 5;
-            Forge.lastButtonIndex = activeButtonIndex;
+            activeButtonIndex = 6;
+            Forge.lastButtonIndex = 5; //6 and up open a quest or conquest again after a match, see openMenu
             SettingsScreen.show(true);
         });
         addButton(Forge.getLocalizer().getMessage("lblHowToPlay"), e -> HowToPlay.chooseAndStart());

@@ -20,6 +20,7 @@ import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.ImageDecoder;
 import android.graphics.Point;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -58,6 +59,7 @@ import com.badlogic.gdx.Version;
 import com.badlogic.gdx.backends.android.AndroidApplication;
 import com.badlogic.gdx.backends.android.AndroidApplicationConfiguration;
 import com.badlogic.gdx.backends.android.AndroidAudio;
+import com.badlogic.gdx.backends.android.AndroidEventListener;
 import com.badlogic.gdx.backends.android.AsynchronousAndroidAudio;
 import com.getkeepsafe.relinker.ReLinker;
 import de.cketti.fileprovider.PublicFileProvider;
@@ -80,8 +82,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.Set;
+import java.util.function.Consumer;
 
 public class Main extends AndroidApplication {
+    private static final int PICK_PICTURE = 7301;
     private static final TaggedLogger netLog = Logger.tag("NETWORK");
     private static final long HEAP_HEARTBEAT_MS = 30_000L;
 
@@ -903,6 +907,82 @@ public class Main extends AndroidApplication {
         @Override
         public ArrayList<String> getGamepads() {
             return gamepads;
+        }
+
+        @Override
+        public boolean canPickPicture() {
+            return true;
+        }
+
+        @Override
+        public void pickPicture(File saveTo, float ratio, int maxWidth, Consumer<String> callback) {
+            runOnUiThread(() -> {
+                final AndroidEventListener listener = new AndroidEventListener() {
+                    @Override
+                    public void onActivityResult(int requestCode, int resultCode, Intent data) {
+                        if (requestCode != PICK_PICTURE) {
+                            return;
+                        }
+                        //not removed right away, since the listeners are being gone through
+                        new Handler(Looper.getMainLooper()).post(() -> removeAndroidEventListener(this));
+                        final Uri picked = resultCode == RESULT_OK && data != null ? data.getData() : null;
+                        if (picked == null) {
+                            callback.accept("");
+                            return;
+                        }
+                        new Thread(() -> {
+                            String problem = null;
+                            try {
+                                savePicture(picked, saveTo, ratio, maxWidth);
+                            } catch (Exception | OutOfMemoryError e) {
+                                netLog.warn(e, "Could not read the picked picture");
+                                problem = e.getMessage() == null ? e.toString() : e.getMessage();
+                            }
+                            callback.accept(problem);
+                        }).start();
+                    }
+                };
+                addAndroidEventListener(listener);
+                try {
+                    startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), PICK_PICTURE);
+                } catch (Exception e) {
+                    removeAndroidEventListener(listener);
+                    callback.accept("no app on this phone can pick pictures.");
+                }
+            });
+        }
+
+        private void savePicture(Uri from, File saveTo, float ratio, int maxWidth) throws IOException {
+            final Bitmap picture;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                //turns photos the right way up, and shrinks big ones while they are read
+                picture = ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(), from), (decoder, info, source) -> {
+                    decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                    final int w = info.getSize().getWidth(), h = info.getSize().getHeight();
+                    final float scale = Math.min(1f, Math.max(maxWidth / (float) w, maxWidth / ratio / h));
+                    decoder.setTargetSize(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)));
+                });
+            } else {
+                try (InputStream in = getContentResolver().openInputStream(from)) {
+                    picture = BitmapFactory.decodeStream(in);
+                }
+            }
+            if (picture == null) {
+                throw new IOException("it isn't a kind of picture this phone can read.");
+            }
+            final int w = Math.max(1, Math.min(picture.getWidth(), Math.round(picture.getHeight() * ratio)));
+            final int h = Math.max(1, Math.min(picture.getHeight(), Math.round(picture.getWidth() / ratio)));
+            Bitmap cropped = Bitmap.createBitmap(picture, (picture.getWidth() - w) / 2, (picture.getHeight() - h) / 2, w, h);
+            if (w > maxWidth) {
+                cropped = Bitmap.createScaledBitmap(cropped, maxWidth, Math.max(1, Math.round(maxWidth / ratio)), true);
+            }
+            final File folder = saveTo.getParentFile();
+            if (folder != null) {
+                folder.mkdirs();
+            }
+            try (OutputStream out = new FileOutputStream(saveTo)) {
+                cropped.compress(Bitmap.CompressFormat.JPEG, 92, out);
+            }
         }
 
         //Commonly supported Android audio formats, taken from https://developer.android.com/media/platform/supported-formats#audio-formats

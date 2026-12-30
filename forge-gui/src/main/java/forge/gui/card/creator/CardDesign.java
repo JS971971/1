@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * A card as filled in on the card creator's form. It writes a normal Forge card script, and reads one back.
@@ -124,7 +125,7 @@ public final class CardDesign {
 
     private List<String> keywordTexts() {
         final List<String> out = new ArrayList<>();
-        for (final String k : keywords.stream().filter(KeywordChoice::isKnown).toList()) {
+        for (final String k : keywords.stream().filter(KeywordChoice::isKnown).collect(Collectors.toList())) {
             final String s = KeywordChoice.textOf(k);
             out.add(out.isEmpty() || isSpell() ? s : s.substring(0, 1).toLowerCase(java.util.Locale.ROOT) + s.substring(1));
         }
@@ -316,7 +317,7 @@ public final class CardDesign {
     private static List<String> numberless(final List<String> lines) {
         return lines.stream().filter(l -> !l.isBlank())
             .map(l -> l.replaceAll("\\bA\\d+(?=N\\d|Do|M\\d|S\\d|If|Tap)", "A").stripTrailing()
-                .replaceAll("(?i)(?:equipped|enchanted) creature|the attached creature", "the attached creature")).toList();
+                .replaceAll("(?i)(?:equipped|enchanted) creature|the attached creature", "the attached creature")).collect(Collectors.toList());
     }
 
     private void readTypes(final String value) {

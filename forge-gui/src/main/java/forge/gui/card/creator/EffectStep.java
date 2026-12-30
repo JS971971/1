@@ -5,6 +5,7 @@ import forge.util.Lang;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Collectors;
 
 /** One thing an ability does, with its choices filled in. */
 public final class EffectStep {
@@ -381,7 +382,7 @@ public final class EffectStep {
     }
 
     static String keywordText(final List<String> keywords) {
-        return Lang.joinHomogenous(keywords.stream().filter(KeywordChoice::isKnown).map(k -> KeywordChoice.textOf(k).toLowerCase(Locale.ROOT)).toList());
+        return Lang.joinHomogenous(keywords.stream().filter(KeywordChoice::isKnown).map(k -> KeywordChoice.textOf(k).toLowerCase(Locale.ROOT)).collect(Collectors.toList()));
     }
 
     void check(final List<String> problems, final Trigger trigger, final boolean somethingChosen, final String where) {

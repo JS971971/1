@@ -288,6 +288,10 @@ public class CardRenderer {
     }
 
     public static FImageComplex getCardArt(String imageKey, boolean isSplitCard, boolean isHorizontalCard, boolean isAftermathCard, boolean isSaga, boolean isClass, boolean isDungeon, boolean isFlipCard, boolean isPlanesWalker, boolean isModernFrame, boolean isBattle, boolean isSagaCreature) {
+        final FImageComplex ownArt = CustomCardArt.get(imageKey);
+        if (ownArt != null) {
+            return ownArt;
+        }
         FImageComplex cardArt = Forge.getAssets().cardArtCache().get(imageKey);
         if (cardArt == null) {
             Texture image = new RendererCachedCardImage(imageKey, true).getImage();

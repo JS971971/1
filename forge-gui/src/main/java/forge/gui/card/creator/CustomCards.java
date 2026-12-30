@@ -147,7 +147,7 @@ public final class CustomCards {
 
     public static String readScript(final String name) throws IOException {
         final Path file = scriptFile(name);
-        return file == null ? null : Files.readString(file, StandardCharsets.UTF_8);
+        return file == null ? null : new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
     }
 
     /** Where a card's picture goes, whether or not there is one. */
@@ -309,6 +309,6 @@ public final class CustomCards {
 
     private static void write(final Path file, final String text) throws IOException {
         Files.createDirectories(file.getParent());
-        Files.writeString(file, text, StandardCharsets.UTF_8);
+        Files.write(file, text.getBytes(StandardCharsets.UTF_8));
     }
 }

@@ -12,6 +12,7 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 public interface IDeviceAdapter {
     boolean isConnectedToInternet();
@@ -42,6 +43,19 @@ public interface IDeviceAdapter {
     /** The font families installed on the device, each with its font file. Empty where none can be offered. */
     default Map<String, String> getSystemFonts() {
         return Collections.emptyMap();
+    }
+
+    /** Whether {@link #pickPicture} works on this device. */
+    default boolean canPickPicture() {
+        return false;
+    }
+
+    /**
+     * Lets the player pick a picture, and saves its middle as a JPEG of the given shape (width by height). The callback gets
+     * null when that worked, an empty text when nothing was picked, or else what went wrong. It can come from any thread.
+     */
+    default void pickPicture(File saveTo, float ratio, int maxWidth, Consumer<String> callback) {
+        callback.accept("");
     }
 
     Set<String> LWJGL_SUPPORTED_AUDIO_TYPES = Set.of(".wav", ".mp3", ".ogg");

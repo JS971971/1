@@ -12,6 +12,7 @@ import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Collectors;
 
 /** A keyword the form can add, with what has to be typed beside it. */
 public final class KeywordChoice {
@@ -108,7 +109,7 @@ public final class KeywordChoice {
     }
 
     static String join(final List<String> scripts) {
-        return String.join(" & ", scripts.stream().filter(KeywordChoice::isKnown).toList());
+        return String.join(" & ", scripts.stream().filter(KeywordChoice::isKnown).collect(Collectors.toList()));
     }
 
     static void check(final List<String> scripts, final List<String> problems, final String where) {
