@@ -221,9 +221,9 @@ final class CardDesignerScreen extends FScreen {
             choiceChanged();
         });
         if (Forge.getDeviceAdapter().canPickPicture()) {
-            FormParts.button(beside, art == null ? "Add a picture" : "Change picture", this::pickPicture);
+            FormParts.button(beside, artFile == null ? "Add a picture" : "Change picture", this::pickPicture);
         }
-        if (art != null || artFile != null) {
+        if (artFile != null) {
             FormParts.button(beside, "Remove picture", this::removePicture);
         }
         FormParts.field(beside, artist, "Artist", 80, true, s -> {
