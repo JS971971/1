@@ -144,6 +144,9 @@ public class FlatMonteCarloComboAssemblyTest extends AITest {
         final ComboCatalog.Entry e = entry(name);
         final List<String> pieces = deal(e);
         runTurn();
+        if (game.isGameOver() && ai.getOutcome() != null && ai.getOutcome().hasWon()) {
+            return; // the opponent of these tests has no library: a single card that makes it draw wins without the rest of the combo
+        }
         final List<String> left = stuck(pieces);
         if (NEEDS_AN_OUTLET.contains(name)) {
             AssertJUnit.assertEquals(e + ": without a mana outlet the loop is not started (it would exile the AI's own board)\n"

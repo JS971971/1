@@ -202,6 +202,21 @@ public abstract class SpellAbility extends CardTraitBase implements ISpellAbilit
         this.lastStateGraveyard = new CardCollection(lastStateGraveyard);
     }
 
+    /**
+     * Lets go of the board and the graveyards as they were when this was cast. They only matter until the spell and what it
+     * triggers are done; kept for longer they are a copy of the whole board for every permanent in play.
+     */
+    public void forgetCastState() {
+        for (SpellAbility sa = this; sa != null; sa = sa.getSubAbility()) {
+            if (sa.lastStateBattlefield != null && !sa.lastStateBattlefield.isEmpty()) {
+                sa.lastStateBattlefield = new CardCollection();
+            }
+            if (sa.lastStateGraveyard != null && !sa.lastStateGraveyard.isEmpty()) {
+                sa.lastStateGraveyard = new CardCollection();
+            }
+        }
+    }
+
     public void clearLastState() {
         lastStateBattlefield = null;
         lastStateGraveyard = null;
@@ -1280,9 +1295,8 @@ public abstract class SpellAbility extends CardTraitBase implements ISpellAbilit
             clone.mayChooseNewTargets = false;
 
             clone.triggeringObjects = AbilityKey.newMap(this.triggeringObjects);
-            if (!lki) {
-                clone.replacingObjects = AbilityKey.newMap();
-            }
+            // never the same map: a copy would write into the original, and all copied games into each other
+            clone.replacingObjects = lki ? AbilityKey.newMap(this.replacingObjects) : AbilityKey.newMap();
 
             clone.setPayCosts(getPayCosts() == Cost.Zero ? Cost.Zero : getPayCosts().copy());
             if (manaPart != null) {

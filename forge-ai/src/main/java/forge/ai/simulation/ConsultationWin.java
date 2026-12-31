@@ -57,6 +57,41 @@ public final class ConsultationWin {
                 && isEnterWinner(top.getHostCard());
     }
 
+    /**
+     * The same while the Consultation itself is resolving: it is still the top of the stack then, with the trigger under it.
+     * Also when the library is what a permanent in play waits for (Laboratory Maniac, Jace, Wielder of Mysteries).
+     */
+    private static boolean winnerBelow(final Player ai) {
+        for (final forge.game.spellability.SpellAbilityStackInstance si : ai.getGame().getStack()) {
+            final SpellAbility on = si.getSpellAbility();
+            if (on != null && on.isTrigger() && ai.equals(on.getActivatingPlayer()) && isEnterWinner(on.getHostCard())) {
+                return true;
+            }
+        }
+        for (final Card c : ai.getCardsIn(ZoneType.Battlefield)) {
+            if (AiCardLists.has(AiCardLists.Role.LIBRARY_OUT_PAYOFF, c.getName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether the player has something in play that wins once the library is empty (Laboratory Maniac, Jace). */
+    public static boolean wantsAnEmptyLibrary(final Player ai) {
+        for (final Card c : ai.getCardsIn(ZoneType.Battlefield)) {
+            if (AiCardLists.has(AiCardLists.Role.LIBRARY_OUT_PAYOFF, c.getName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether this is the "you may put that card into your hand" of a Tainted Pact that is cast to exile the library. */
+    public static boolean keepsExiling(final Player ai, final SpellAbility sa) {
+        return sa != null && sa.getHostCard() != null && sa.getApi() == ApiType.ChangeZone && "Tainted Pact".equals(sa.getHostCard().getName())
+                && (winnerBelow(ai) || ComboSeeker.inLine(ai));
+    }
+
     private static SpellAbility consultationIn(final Player ai) {
         for (final Card c : ai.getCardsIn(ZoneType.Hand)) {
             for (final SpellAbility sa : c.getSpellAbilities()) {
@@ -119,7 +154,7 @@ public final class ConsultationWin {
      * exiled. Null when the Consultation is not part of this line (the normal choice is made then).
      */
     public static String nameOutsideLibrary(final Player ai, final SpellAbility sa) {
-        if (ai == null || !isPartOfConsultation(sa) || !winnerOnStack(ai.getGame(), ai)) {
+        if (ai == null || !isPartOfConsultation(sa) || !winnerBelow(ai) && !ComboSeeker.inLine(ai)) {
             return null;
         }
         final CardCollectionView library = ai.getCardsIn(ZoneType.Library);

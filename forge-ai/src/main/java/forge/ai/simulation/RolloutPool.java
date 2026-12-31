@@ -12,6 +12,7 @@ final class RolloutPool {
     private static final long STACK_BYTES = 32L << 20;
     private static final int MAX_WORKERS_DESKTOP = 12;
     private static final int MAX_WORKERS_MOBILE = 3;
+    private static final int MAX_WORKERS_MOBILE_STRONG = 6;
 
     private static ThreadPoolExecutor pool;
 
@@ -31,6 +32,14 @@ final class RolloutPool {
         }
         // leave something for the screen and the rest of the system
         return Math.max(1, Math.min(limit, smallDevice ? cores / 2 : cores - 2));
+    }
+
+    /** For a fast phone: everything but two cores, and never fewer than it would get anyway. */
+    static int strongPhoneWorkers(final int setting) {
+        if (setting > 0) {
+            return workers(setting, true);
+        }
+        return Math.max(workers(0, true), Math.min(MAX_WORKERS_MOBILE_STRONG, Runtime.getRuntime().availableProcessors() - 2));
     }
 
     static synchronized ExecutorService get(final int workers) {

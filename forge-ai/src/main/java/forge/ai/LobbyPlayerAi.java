@@ -26,6 +26,17 @@ public class LobbyPlayerAi extends LobbyPlayer implements IGameEntitiesFactory {
         Logger.debug("[AI Preferences] " + name + " using profile " + profileName);
         aiProfile = profileName;
     }
+    /** The first own turn on which this player goes for a combo; -1 = what the AI profile says, 99 = never. */
+    private int comboFromTurn = -1;
+
+    public int getComboFromTurn() {
+        return comboFromTurn;
+    }
+
+    public void setComboFromTurn(final int turn) {
+        comboFromTurn = turn;
+    }
+
     public String getAiProfile() {
         return aiProfile;
     }

@@ -161,6 +161,10 @@ public final class ManaLoopPlan {
             for (final Player opp : ai.getOpponents()) {
                 life = Math.max(life, opp.getLife());
             }
+            if (ai.getOpponents().size() > 1) {
+                // a finisher with X hits one of them or costs two for each point: enough for the whole table
+                life = Math.min(500, 2 * ai.getOpponents().stream().mapToInt(o -> Math.max(0, o.getLife())).sum() + 10);
+            }
             goal = Math.max(goal, Math.max(MIN_GOAL, life + 2));
         }
         return goal;

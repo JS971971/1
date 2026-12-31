@@ -73,4 +73,26 @@ public final class LifeDrawGuard {
                 && ai.getCardsIn(ZoneType.Hand).size() + cardsDrawn > ai.getMaxHandSize() + HAND_OVERFLOW;
         return (dies || decks || overflows) && !ComboGuard.winLikelySoon(ai, plan);
     }
+
+    /**
+     * A draw spell or ability that takes the last cards of the AI's own library ("draw two cards" with two left), which loses
+     * at the next draw. Not when an empty library is what wins, or in a line that has been played to its end in a copy.
+     */
+    static boolean drawsOut(final Player ai, final SpellAbility sa, final ComboPlan plan) {
+        if (ai == null || sa == null || sa.isTrigger() || ai.cantLose()) {
+            return false;
+        }
+        int cards = 0;
+        for (SpellAbility a = sa; a != null; a = a.getSubAbility()) {
+            if (a.getApi() == ApiType.Draw && !a.usesTargeting() && !a.hasParam("OptionalDecider")
+                    && "You".equals(a.getParamOrDefault("Defined", "You"))) {
+                final String amount = a.getParam("NumCards");
+                cards += amount == null ? 1 : AbilityUtils.calculateAmount(a.getHostCard(), amount, a);
+            }
+        }
+        final int library = ai.getCardsIn(ZoneType.Library).size();
+        return cards > 0 && library - cards < 2 && !ComboSeeker.inLine(ai) && !ConsultationWin.wantsAnEmptyLibrary(ai)
+                && !(plan != null && (plan.has(ComboPlan.Kind.DOOMSDAY) || plan.has(ComboPlan.Kind.LIBRARY_OUT)))
+                && !DoomsdayPile.drawsThroughPile(ai, cards);
+    }
 }

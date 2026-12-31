@@ -376,6 +376,10 @@ public class PlayerControllerAi extends PlayerController {
 
     @Override
     public CardCollectionView chooseCardsForEffect(CardCollectionView sourceList, SpellAbility sa, String title, int min, int max, boolean isOptional, Map<String, Object> params) {
+        final CardCollection forTheLine = ComboSeeker.untapForTheLine(player, sourceList, sa, max);
+        if (forTheLine != null) {
+            return forTheLine;
+        }
         return brains.chooseCardsForEffect(sourceList, sa, min, max, isOptional, params);
     }
 
@@ -477,6 +481,12 @@ public class PlayerControllerAi extends PlayerController {
 
     @Override
     public boolean confirmAction(SpellAbility sa, PlayerActionConfirmMode mode, String message, List<String> options, Card cardToShow, Map<String, Object> params) {
+        if (ConsultationWin.keepsExiling(player, sa)) {
+            return false; // Tainted Pact for the whole library: no card is taken on the way
+        }
+        if (sa != null && sa.getApi() == ApiType.Play && ComboSeeker.isPiece(player, sa.getHostCard())) {
+            return true; // the copy of the Isochron Scepter is what the line is about
+        }
         return getAi().confirmAction(sa, mode, message, params);
     }
 
@@ -503,7 +513,15 @@ public class PlayerControllerAi extends PlayerController {
         if (wrapper.isMandatory()) {
             return true;
         }
-        if (RunawayLoop.triggerExceeded(player, sa)) {
+        if (sa.getApi() == ApiType.Draw && !sa.usesTargeting() && player.getCardsIn(ZoneType.Library).size() <= 6
+                && !ConsultationWin.wantsAnEmptyLibrary(player)) {
+            return false; // "you may draw a card" with next to no library left: Niv-Mizzet with an Ophidian Eye would go on until it loses
+        }
+        final Boolean draws = ComboSeeker.drawsForTheLine(player, sa);
+        if (draws != null) {
+            return draws;
+        }
+        if (!ComboSeeker.inLine(player) && RunawayLoop.triggerExceeded(player, sa)) {
             return false; // an optional trigger that keeps causing itself (two Enduring Scalelords) has to stop somewhere
         }
         // Store/replace target choices more properly to get this SA cleared.
@@ -1332,6 +1350,10 @@ public class PlayerControllerAi extends PlayerController {
             if (shardBeingPaid != null) {
                 return ComputerUtilMana.chooseColorForShard(shardBeingPaid, colors.getColor());
             }
+            final byte lineColor = ComboSeeker.colorForTheLine(player, colors.getColor());
+            if (lineColor != 0) {
+                return lineColor; // the colour that the next round of a loop is paid with
+            }
             hand = CardCollection.combine(hand, player.getCardsIn(ZoneType.Stack));
             // what the cards that the mana is for still lack: the cards that a Lion's Eye Diamond has just discarded
             // are those (a Past in Flames casts them from the graveyard), so they are counted as well
@@ -1707,6 +1729,11 @@ public class PlayerControllerAi extends PlayerController {
         boolean noManaCost = tgtSA.hasParam("WithoutManaCost");
         if (tgtSA instanceof Spell spell) { // Isn't it ALWAYS a spell?
 
+            if (ComboSeeker.isPiece(player, tgtSA.getHostCard())
+                    && (!usesTargeting(tgtSA) || ComboSeeker.aimForTheLine(player, tgtSA))) {
+                return ComputerUtil.playStack(tgtSA, player, getGame());
+            }
+
             // PlayEffect marks the spell with the madness alternative cost; the madness keyword itself sits on the
             // trigger's ability, never on the card's own spell, so isKeyword(MADNESS) is always false here
             if (tgtSA.isMadness() && !tgtSA.usesTargeting()
@@ -2079,6 +2106,10 @@ public class PlayerControllerAi extends PlayerController {
     public Card chooseSingleCardForZoneChange(ZoneType destination,
             List<ZoneType> origin, SpellAbility sa, CardCollection fetchList, DelayedReveal delayedReveal,
             String selectPrompt, boolean isOptional, Player decider) {
+        final Card forTheLine = ComboSeeker.returnForTheLine(player, fetchList, destination);
+        if (forTheLine != null) {
+            return forTheLine;
+        }
         if (delayedReveal != null) {
             reveal(delayedReveal);
         }

@@ -11,6 +11,7 @@ import com.google.common.collect.ObjectArrays;
 import forge.game.zone.ZoneType;
 import forge.screens.deckeditor.views.*;
 import forge.screens.home.gauntlet.*;
+import forge.screens.home.nights.VSubmenuCommanderNights;
 import forge.screens.home.rogue.VSubmenuRogueAether;
 import forge.screens.home.rogue.VSubmenuRogueCodex;
 import forge.screens.home.rogue.VSubmenuRogueHistory;
@@ -79,6 +80,7 @@ public enum EDocID {
     HOME_GAUNTLETCOMMANDERQUICK (VSubmenuGauntletCommanderQuick.SINGLETON_INSTANCE),
     HOME_GAUNTLETCOMMANDERBUILD (VSubmenuGauntletCommanderBuild.SINGLETON_INSTANCE),
     HOME_GAUNTLETCONTESTS (VSubmenuGauntletContests.SINGLETON_INSTANCE),
+    HOME_COMMANDERNIGHTS (VSubmenuCommanderNights.SINGLETON_INSTANCE),
     HOME_ROGUEMAP (VSubmenuRogueMap.SINGLETON_INSTANCE),
     HOME_ROGUESTART (VSubmenuRogueStart.SINGLETON_INSTANCE),
     HOME_ROGUESTATS (VSubmenuRogueCodex.SINGLETON_INSTANCE),

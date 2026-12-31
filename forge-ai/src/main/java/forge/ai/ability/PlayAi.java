@@ -186,6 +186,9 @@ public class PlayAi extends SpellAbilityAi {
             }
         }
         for (final Card c : options) {
+            if (forge.ai.simulation.ComboSeeker.isPiece(ai, c)) {
+                return c; // the card that the combo it is in the middle of is about
+            }
             if (forge.ai.simulation.StackLoops.scepterCopiesTheReversal(ai, sa, c)) {
                 return c; // Isochron Scepter with Dramatic Reversal: the untap is the loop, whatever it looks like on its own
             }

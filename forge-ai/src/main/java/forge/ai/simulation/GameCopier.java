@@ -209,6 +209,26 @@ public class GameCopier {
                     }
                 }
             }
+            // what is imprinted on it and what it has exiled: without it the copy of an Isochron Scepter or a Chrome Mox does nothing
+            for (final Card o : origCard.getImprintedCards()) {
+                final Card mapped = o.getZone() == null ? null : (Card) lenient.map(o);
+                if (mapped != null && !c.hasImprintedCard(mapped)) {
+                    c.addImprintedCard(mapped);
+                }
+            }
+            for (final Card o : origCard.getExiledCards()) {
+                final Card mapped = o.getZone() == null ? null : (Card) lenient.map(o);
+                if (mapped != null && !c.hasExiledCard(mapped)) {
+                    c.addExiledCard(mapped);
+                    if (origCard.equals(o.getExiledWith())) {
+                        mapped.setExiledWith(c);
+                        final Player by = o.getExiledBy() == null ? null : playerMap.get(o.getExiledBy());
+                        if (by != null) {
+                            mapped.setExiledBy(by);
+                        }
+                    }
+                }
+            }
             for (SpellAbility sa : abilitiesOfAllStates(c)) {
                 Player activatingPlayer = sa.getActivatingPlayer();
                 if (activatingPlayer != null && activatingPlayer.getGame() != newGame) {
@@ -575,8 +595,6 @@ public class GameCopier {
         final Player owner = playerMap.get(c.getOwner());
         final Card newCard = createCardCopy(newGame, owner, c, aiPlayer);
         cardMap.put(c, newCard);
-
-        // TODO ExiledWith
 
         Player zoneOwner = owner;
         // everything the CreatureEvaluator checks must be set here

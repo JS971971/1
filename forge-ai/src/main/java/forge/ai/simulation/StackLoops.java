@@ -325,7 +325,9 @@ public final class StackLoops {
 
     static final String DUALCASTER = "Dualcaster Mage";
     static final String TWINFLAME = "Twinflame";
-    private static final int DUAL_TOKENS = 40;
+    /** The other spells that do what Twinflame does, but have to be aimed at a creature when they are cast. */
+    private static final java.util.Set<String> TWINS = java.util.Set.of(TWINFLAME, "Heat Shimmer", "Molten Duplication");
+    private static final int DUAL_TOKENS = 130;
 
     private static int redSources(final Player ai) {
         int n = 0;
@@ -364,15 +366,18 @@ public final class StackLoops {
 
     /** The power that kills: the opponent's life, two for every creature that may block, and two more. */
     private static int dualcasterNeed(final Player ai) {
-        final Player opp = firstOpponentOf(ai);
-        if (opp == null) {
-            return 0;
+        int need = 0;
+        for (final Player opp : ai.getOpponents()) {
+            if (!opp.isInGame() || opp.getLife() <= 0) {
+                continue;
+            }
+            int blockers = 0;
+            for (final Card c : opp.getCreaturesInPlay()) {
+                blockers += c.isUntapped() ? 1 : 0;
+            }
+            need += opp.getLife() + 2 * blockers + 3; // everybody at once: the tokens are gone at the end of the turn
         }
-        int blockers = 0;
-        for (final Card c : opp.getCreaturesInPlay()) {
-            blockers += c.isUntapped() ? 1 : 0;
-        }
-        return opp.getLife() + 2 * blockers + 2;
+        return need;
     }
 
     private static Player firstOpponentOf(final Player ai) {
@@ -389,16 +394,23 @@ public final class StackLoops {
      * for itself, the token that it makes copies it again, and so on until the tokens are enough to kill.
      */
     private static SpellAbility twinStart(final Player ai, final List<SpellAbility> candidates, final Predicate<SpellAbility> approve) {
-        if (!LoopRunner.inHand(ai, TWINFLAME) || !LoopRunner.inHand(ai, DUALCASTER) || LoopRunner.inPlay(ai, DUALCASTER) != null
-                || dualcasterNeed(ai) <= 0 || forge.ai.ComputerUtilMana.getAvailableManaEstimate(ai) < 5 || redSources(ai) < 3) {
+        String name = null;
+        for (final String n : TWINS) {
+            name = LoopRunner.inHand(ai, n) ? n : name;
+        }
+        if (name == null || !LoopRunner.inHand(ai, DUALCASTER) || LoopRunner.inPlay(ai, DUALCASTER) != null
+                || dualcasterNeed(ai) <= 0 || forge.ai.ComputerUtilMana.getAvailableManaEstimate(ai) < (name.equals(TWINFLAME) ? 5 : 6) || redSources(ai) < 3) {
             return null;
         }
-        final SpellAbility twin = LoopRunner.castFromHand(ai, candidates, TWINFLAME);
+        final SpellAbility twin = LoopRunner.castFromHand(ai, candidates, name);
         if (twin == null) {
             return null;
         }
         twin.setActivatingPlayer(ai);
         twin.resetTargets();
+        if (twin.getMinTargets() > 0 && !aimElsewhere(ai, twin)) {
+            return null;
+        }
         if (!approve.test(twin)) {
             return null;
         }
@@ -406,10 +418,20 @@ public final class StackLoops {
         return twin;
     }
 
+    /** Any creature but the Mage: a spell that needs a target gets one that does not matter. */
+    private static boolean aimElsewhere(final Player ai, final SpellAbility sa) {
+        for (final Card c : ai.getGame().getCardsIn(ZoneType.Battlefield)) {
+            if (c.isCreature() && !DUALCASTER.equals(c.getName()) && sa.canTarget(c)) {
+                return sa.getTargets().add(c);
+            }
+        }
+        return false;
+    }
+
     private static SpellAbility twinResponse(final Player ai, final SpellAbility top, final List<SpellAbility> candidates,
                                              final Predicate<SpellAbility> approve) {
-        if (top == null || !top.isSpell() || top.getHostCard() == null || !TWINFLAME.equals(top.getHostCard().getName())
-                || !ai.equals(top.getActivatingPlayer()) || top.getTargets().size() > 0 || LoopRunner.inPlay(ai, DUALCASTER) != null) {
+        if (top == null || !top.isSpell() || top.getHostCard() == null || !TWINS.contains(top.getHostCard().getName())
+                || !ai.equals(top.getActivatingPlayer()) || LoopRunner.inPlay(ai, DUALCASTER) != null) {
             return null;
         }
         final SpellAbility cast = LoopRunner.castFromHand(ai, candidates, DUALCASTER);
@@ -428,7 +450,7 @@ public final class StackLoops {
     /** The target of a copy of Twinflame: the Mage while the tokens do not kill, none once they do. */
     private static boolean twinCopy(final Player ai, final SpellAbility copy) {
         final Card host = copy == null ? null : copy.getHostCard();
-        if (host == null || !TWINFLAME.equals(host.getName()) || !copy.usesTargeting()) {
+        if (host == null || !TWINS.contains(host.getName()) || !copy.usesTargeting()) {
             return false;
         }
         Card mage = null;
@@ -447,6 +469,9 @@ public final class StackLoops {
         final boolean go = dualcasterPower(ai) < dualcasterNeed(ai) && dualcasterTokens(ai) < DUAL_TOKENS;
         if (go && (!copy.canTarget(mage) || !copy.getTargets().add(mage))) {
             copy.clearTargets();
+        }
+        if (!go && copy.getMinTargets() > 0) {
+            aimElsewhere(ai, copy);
         }
         VetoLog.note(ai, "twinflame-loop | " + dualcasterTokens(ai) + " tokens, power " + dualcasterPower(ai) + " of "
                 + dualcasterNeed(ai) + (go ? ", one more" : ", the chain ends"));

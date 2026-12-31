@@ -134,6 +134,9 @@ public final class SacrificeLoopPlan {
         }
         final int drain = drainPerDeath(ai);
         final boolean messenger = fodder.stream().anyMatch(c -> c.getName().equals("Geralf's Messenger"));
+        if (ai.getCardsIn(ZoneType.Library).size() < 4) {
+            return null; // every round draws a card
+        }
         if (fodder.size() < 2 || spare == null || (drain < 1 && !messenger) || ai.getLife() < 2) {
             return null;
         }

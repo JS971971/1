@@ -2,6 +2,8 @@ package forge.assets;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.Proxy;
 import java.net.URL;
 import java.text.SimpleDateFormat;
@@ -45,6 +47,11 @@ public class AssetsDownloader {
     public static void checkForUpdates(boolean exited, Runnable runnable) {
         if (exited)
             return;
+        final FileHandle bundle = Gdx.files.internal(BUNDLE);
+        if (bundle.exists()) {
+            installBundle(bundle, runnable);
+            return;
+        }
         final String versionString = Forge.getDeviceAdapter().getVersionString();
         Forge.getSplashScreen().getProgressBar().setDescription("Checking for updates...");
         if (versionString.contains("GIT")) {
@@ -142,7 +149,7 @@ public class AssetsDownloader {
                             return;
                         }
                         String installer = new GuiDownloadZipService("", "update", installerURL,
-                                Forge.getDeviceAdapter().getDownloadsDir(), null, Forge.getSplashScreen().getProgressBar()).download(filename);
+                                Forge.getDeviceAdapter().getUpdateDownloadDir(), null, Forge.getSplashScreen().getProgressBar()).download(filename);
                         if (installer != null) {
                             Forge.getDeviceAdapter().openFile(installer);
                             Forge.isMobileAdventureMode = Forge.advStartup;
@@ -393,6 +400,59 @@ public class AssetsDownloader {
         // auto restart after update
         Forge.isMobileAdventureMode = Forge.advStartup;
         Forge.exitAnimation(true);
+    }
+
+    /** Resource files that come with the app itself, and a line of text that is different for every build. */
+    private static final String BUNDLE = "bundled-res.zip";
+    private static final String BUNDLE_STAMP = "bundled-res.txt";
+
+    /** Unpacks the files of the app on its first start and after an update. Nothing is downloaded: they always fit the app. */
+    private static void installBundle(final FileHandle bundle, final Runnable runnable) {
+        final String stamp = Gdx.files.internal(BUNDLE_STAMP).readString().trim();
+        final FileHandle assetsDir = Gdx.files.absolute(ASSETS_DIR);
+        final FileHandle versionFile = assetsDir.child("version.txt");
+        if (versionFile.exists() && stamp.equals(versionFile.readString().trim()) && FSkin.getSkinDir() != null
+                && Gdx.files.absolute(DEFAULT_SKINS_DIR).child(ADV_TEXTURE_BG_FILE).exists()) {
+            run(runnable);
+            return;
+        }
+        versionFile.delete(); // an unfinished installation starts again next time
+        final FileHandle zip = assetsDir.child("temp.zip");
+        boolean complete = false;
+        try {
+            final IncrementalUpdater.Progress progress = splashProgress();
+            final long size = bundle.length();
+            long done = 0;
+            try (InputStream in = bundle.read(1 << 16); OutputStream out = zip.write(false)) {
+                final byte[] buffer = new byte[1 << 16];
+                for (int n = in.read(buffer); n >= 0; n = in.read(buffer)) {
+                    out.write(buffer, 0, n);
+                    done += n;
+                    progress.report("Preparing the game files", done, Math.max(size, done));
+                }
+            }
+            complete = new GuiDownloadZipService("", "game files", "", ASSETS_DIR, RES_DIR, Forge.getSplashScreen().getProgressBar())
+                    .extract(zip.file().getAbsolutePath());
+        } catch (IOException | RuntimeException e) {
+            Logger.error(e, "Could not install the game files");
+        }
+        zip.delete();
+        if (!complete) {
+            Forge.getSplashScreen().prepareForDialogs();
+            SOptionPane.showOptionDialog("The game files could not be unpacked. About 700 MB of free space are needed. Forge will try again at the next start.",
+                    "Installation Failed", null, ImmutableList.of("Ok"));
+            Forge.isMobileAdventureMode = Forge.advStartup;
+            Forge.exitAnimation(false);
+            return;
+        }
+        FSkinFont.deleteCachedFiles();
+        FThreads.invokeInEdtAndWait(() -> {
+            FSkinFont.updateAll();
+            FSkin.loadLight(FSkin.getName(), Forge.getSplashScreen());
+        });
+        versionFile.writeString(stamp, false);
+        Forge.isMobileAdventureMode = Forge.advStartup;
+        Forge.exitAnimation(true); // starts again with everything in place
     }
 
     private static String formatSize(long bytes) {

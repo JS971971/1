@@ -2661,6 +2661,20 @@ public class ComputerUtilMana {
             sa.setXManaCostPaid(max);
             max = Math.min(max, AbilityUtils.calculateAmount(sa.getHostCard(), sa.getParam("AIXMax"), sa));
         }
+        if (max == 99 && player.getManaPool().totalMana() > 60) {
+            // a pool filled by a loop: X may have to take several opponents out, and counting up to it one by one takes long
+            int low = 0;
+            int high = player.getManaPool().totalMana() + 60;
+            while (low < high) {
+                final int middle = (low + high + 1) / 2;
+                if (canPayManaCost(sa.getRootAbility(), player, middle, effect)) {
+                    low = middle;
+                } else {
+                    high = middle - 1;
+                }
+            }
+            return low;
+        }
         for (int i = 1; i <= max; i++) {
             if (!canPayManaCost(sa.getRootAbility(), player, i, effect)) {
                 return i - 1;

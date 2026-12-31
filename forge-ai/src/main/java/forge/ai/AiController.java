@@ -206,6 +206,17 @@ public class AiController {
     }
 
     private StormSolver stormSolver;
+    private ComboSeeker comboSeeker;
+    /** The cards of the combo this player is in the middle of, here or in a copy of the game that tries one out; null when it is not. */
+    private Set<String> comboPieces;
+
+    public Set<String> getComboPieces() {
+        return comboPieces;
+    }
+
+    public void setComboPieces(final Set<String> names) {
+        comboPieces = names;
+    }
 
     /** Whether Flat Monte Carlo is switched on for this player. */
     public boolean flatMonteCarloActive() {
@@ -2228,6 +2239,16 @@ public class AiController {
                 SimAudit.checkpoint(game, player);
             }
             forgetOldFailedCasts();
+            if (comboSeeker != null && comboSeeker.current() != null) {
+                final SpellAbility top = game.getStack().isEmpty() ? null : game.getStack().peekAbility();
+                if (top != null && player.equals(top.getActivatingPlayer())) {
+                    return null; // in the middle of a combo: its own play resolves first, there is nothing to think about
+                }
+                final SpellAbility step = top != null ? null : comboSeeker.next(player, this::loopApproved, comboSeekMillis());
+                if (step != null) {
+                    return singleSpellAbilityList(step);
+                }
+            }
             final List<SpellAbility> chosen = chooseSpellAbilityToPlayImpl();
             if (SimAudit.ENABLED) {
                 SimAudit.afterChoice(game, player, chosen);
@@ -2959,14 +2980,24 @@ public class AiController {
         if (!skipped.isEmpty())
             saList.removeAll(skipped);
 
-        if (flatMc) {
-            final SpellAbility vault = VaultLoop.sureCast(player, saList);
-            if (vault != null) {
-                return vault; // Time Vault and what untaps it: an extra turn every turn, no rollouts needed
-            }
+        final boolean mayCombo = combosAgreed();
+        if (mayCombo && flatMc) {
             final SpellAbility oracle = ConsultationWin.sureCast(player, saList);
             if (oracle != null) {
-                return oracle; // Thassa's Oracle with Demonic Consultation in hand: cast it, the Consultation answers its trigger
+                return oracle; // Thassa's Oracle first, the Consultation in answer to its trigger: the other way round a counterspell loses the game
+            }
+        }
+        if (mayCombo && seeksCombos()) {
+            final SpellAbility step = getComboSeeker().next(player, this::loopApproved, comboSeekMillis());
+            if (step != null) {
+                return step; // a line that wins, or a round of a loop, found by trying the cards out
+            }
+        }
+
+        if (flatMc) {
+            final SpellAbility vault = mayCombo ? VaultLoop.sureCast(player, saList) : null;
+            if (vault != null) {
+                return vault; // Time Vault and what untaps it: an extra turn every turn, no rollouts needed
             }
             final SpellAbility pileDraw = DoomsdayPile.sureDraw(player, saList);
             if (pileDraw != null && !hasFailedToCast(pileDraw)) {
@@ -2997,18 +3028,18 @@ public class AiController {
                     donateFinish.setXManaCostPaid(null);
                 }
             }
-            final SpellAbility loop = LoopRunner.next(player, saList, this::loopApproved);
+            final SpellAbility loop = mayCombo ? LoopRunner.next(player, saList, this::loopApproved) : null;
             if (loop != null) {
                 VetoLog.note(player, "loop-play " + loop.getHostCard().getName());
                 return loop; // a loop of the combo list is on the table: one more round of it
             }
             // the loop declined its finishers this time: they are for the turn that wins, not for a draw or a mill that falls short
             saList.removeIf(sa -> LoopRunner.keptForTheLoop(player, sa));
-            final SpellAbility finish = ComboAssembly.finish(player, saList, this::assemblyApproved);
+            final SpellAbility finish = mayCombo ? ComboAssembly.finish(player, saList, this::assemblyApproved) : null;
             if (finish != null) {
                 return finish; // a draw that takes the opponent's whole library: they lose at their next draw
             }
-            final SpellAbility assembly = ComboAssembly.next(player, saList, this::assemblyApproved);
+            final SpellAbility assembly = mayCombo ? ComboAssembly.next(player, saList, this::assemblyApproved) : null;
             if (assembly != null) {
                 return assembly; // a catalogued combo whose other cards are all in play or in hand: put it together
             }
@@ -3357,6 +3388,8 @@ public class AiController {
         final FlatMonteCarloPicker.Config cfg = FlatMonteCarloPicker.Config.fromProfile(this, player);
         if (flatMcMaxOverride != null ? flatMcMaxOverride : game.getAIFlatMonteCarloMax()) {
             cfg.maximized();
+        } else if (game.getAIFlatMonteCarloStrong()) {
+            cfg.mobileStrong(this, player);
         } else if (game.getAIFlatMonteCarloLite()) {
             cfg.mobileLite();
         }
@@ -3567,7 +3600,7 @@ public class AiController {
     /** Mulligans and bottoms cards by the deck plan: asked for in the profile, or part of maximum strength. */
     public boolean useSmartMulligan() {
         return getBoolProperty(AiProps.FLAT_MC_MULLIGAN)
-                || isFlatMonteCarloMax() && (flatMcOverride != null ? flatMcOverride : game.getAIFlatMonteCarlo());
+                || (isFlatMonteCarloMax() || game.getAIFlatMonteCarloStrong()) && (flatMcOverride != null ? flatMcOverride : game.getAIFlatMonteCarlo());
     }
 
     /** Maximum strength (desktop matches): the attack search and broad discovery are part of it. */
@@ -3812,7 +3845,8 @@ public class AiController {
         final ComboPlan combos = deckPlan(player).combos;
         final PhaseHandler discoveryPhase = game.getPhaseHandler();
         final boolean afterBlocks = discoveryPhase.is(PhaseType.COMBAT_DECLARE_BLOCKERS);
-        if (!FlatMonteCarloPicker.isDiscoverable(sa, getBoolProperty(AiProps.FLAT_MC_BROAD_DISCOVERY) || isFlatMonteCarloMax())
+        if (!FlatMonteCarloPicker.isDiscoverable(sa, getBoolProperty(AiProps.FLAT_MC_BROAD_DISCOVERY) || isFlatMonteCarloMax()
+                || game.getAIFlatMonteCarloStrong())
                 && !(afterBlocks && FlatMonteCarloPicker.isCombatTrick(sa))
                 && !FlatMonteCarloPicker.enablesGoodBlock(player, sa)
                 && !FlatMonteCarloPicker.enablesEvasion(player, sa)
@@ -4107,7 +4141,36 @@ public class AiController {
         return toExile;
     }
 
+    /** The search for combos of this player, with the line it is going through, if any. */
+    public ComboSeeker getComboSeeker() {
+        if (comboSeeker == null) {
+            comboSeeker = new ComboSeeker();
+        }
+        return comboSeeker;
+    }
+
+    private long comboSeekMillis() {
+        return Math.max(1, getIntProperty(AiProps.COMBO_SEEK_TENTHS)) * 100L;
+    }
+
+    /** Whether this player looks for combos by trying its cards out: switched on, and not in a copy of the game. */
+    private boolean seeksCombos() {
+        return !game.isSimulationCopy() && getBoolProperty(AiProps.COMBO_SEEKING);
+    }
+
+    /** Whether combos are fair play by now: from which turn on is a matter of the profile, or of what the table agreed on before the game. */
+    private boolean combosAgreed() {
+        int from = getIntProperty(AiProps.COMBO_FROM_TURN);
+        if (player.getLobbyPlayer() instanceof LobbyPlayerAi lobby && lobby.getComboFromTurn() >= 0) {
+            from = lobby.getComboFromTurn();
+        }
+        return from <= 0 || from < 99 && player.getTurn() >= from;
+    }
+
     public boolean doTrigger(SpellAbility sa, boolean mandatory) {
+        if (ComboSeeker.inLine(player) && !(sa instanceof WrappedAbility) && ComboSeeker.aimForTheLine(player, sa)) {
+            return true;
+        }
         if (sa instanceof WrappedAbility)
             return doTrigger(((WrappedAbility) sa).getWrappedAbility(), mandatory);
         if (sa.getApi() != null)

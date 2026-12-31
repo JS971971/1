@@ -192,12 +192,26 @@ public final class ExtraCombatPlan {
         return out;
     }
 
+    /** Whether a Helm of the Host on a creature like this one makes one more of it at the beginning of every combat. */
+    private static boolean fedByAHelm(final Card engine) {
+        for (final Card c : engine.getController().getCardsIn(ZoneType.Battlefield)) {
+            if (c.getName().equals("Helm of the Host") && c.getEquipping() != null && c.getEquipping().getName().equals(engine.getName())
+                    && isEngine(c.getEquipping()) && !mustConnect(c.getEquipping())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * Whether the engine can attack safely, taking the worst case in which every creature that can block it does so
      * together: their damage added up must not kill it, none of them may have deathtouch, and an engine that has to hurt the
      * player needs trample with more power than the toughness that they add up to (without trample one blocker stops it).
      */
     public static boolean safeToAttack(final Card engine, final Iterable<Card> blockers) {
+        if (engine.isToken() && fedByAHelm(engine)) {
+            return true; // the next combat has another one of it: losing this one costs nothing, not attacking ends the chain
+        }
         final boolean connect = mustConnect(engine);
         int damage = 0;
         int toughness = 0;

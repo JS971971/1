@@ -15,6 +15,7 @@ import forge.game.GameLogEntry;
 import forge.game.GameLogEntryType;
 import forge.game.GameType;
 import forge.game.GameView;
+import forge.gamemodes.nights.CommanderNights;
 import forge.gamemodes.tutorial.HowToPlay;
 import forge.gui.FThreads;
 import forge.gui.interfaces.IWinLoseView;
@@ -129,6 +130,11 @@ public class ViewWinLose extends FOverlay implements IWinLoseView<FButton> {
         case DeckManager:
             control = new GauntletWinLose(this, game0);
             break;
+        case Commander:
+            if (!replay && CommanderNights.isNight(game0.getId())) {
+                control = new NightsWinLose(this, game0);
+            }
+            break;
         default: // will catch it after switch
             break;
         }
@@ -167,6 +173,14 @@ public class ViewWinLose extends FOverlay implements IWinLoseView<FButton> {
 
     public void setTitle(String title) {
         lblTitle.setText(title);
+    }
+
+    /** Lines of a game mode in place of the summary of the game. */
+    void setOutcomes(final List<String> lines) {
+        pnlOutcomes.clear();
+        lines.forEach(line -> pnlOutcomes.add(new FLabel.Builder().text(line).font(FSkinFont.get(10)).align(Align.center).build()));
+        lblStats.setText("");
+        revalidate();
     }
 
     /** A line under the buttons, such as why one is not offered. */

@@ -366,3 +366,11 @@ TABLE_THREAT_FOCUS=60
 TABLE_LOOKAHEAD_TURNS=0
 # Processor threads for the search (0 = decide by the device, 1 = one).
 FLAT_MC_THREADS=0
+
+# --- Combos ----------------------------------------------------------------------------------------------------------
+# Look for combos by trying the own cards out in copies of the game: any loop, with any number of opponents.
+COMBO_SEEKING=true
+# The time one search may take, in tenths of a second.
+COMBO_SEEK_TENTHS=30
+# The first own turn on which this player goes for a combo: 0 = at once, 7 = a table that likes a game first, 99 = never.
+COMBO_FROM_TURN=0

@@ -111,6 +111,9 @@ public class Game {
     // Whether Monte Carlo uses the phone/tablet settings: attack search and a cheap look at the opponent's next turn on
     // top of the conservative profile values. Set by the Match on mobile ports; ignored when MAX is on. Never inherited.
     public boolean AI_FLAT_MONTE_CARLO_LITE = false;
+    // On top of LITE: the larger search a fast phone can pay for (more samples side by side, a look at the turns of the
+    // whole table). The player's choice (MATCH_AI_PHONE_STRONG). Never inherited by copies.
+    public boolean AI_FLAT_MONTE_CARLO_STRONG = false;
 
     public boolean EXPERIMENTAL_RESTORE_SNAPSHOT = false;
 
@@ -1377,6 +1380,9 @@ public class Game {
         }
         for (final Card card : getCardsInGame()) {
             card.resetActivationsPerTurn();
+            if (card.getCastSA() != null) {
+                card.getCastSA().forgetCastState();
+            }
         }
     }
 
@@ -1584,6 +1590,9 @@ public class Game {
     }
     public boolean getAIFlatMonteCarloLite() {
         return AI_FLAT_MONTE_CARLO_LITE;
+    }
+    public boolean getAIFlatMonteCarloStrong() {
+        return AI_FLAT_MONTE_CARLO_STRONG;
     }
     public boolean isNoGUIUser() {
         return noGUIUser;

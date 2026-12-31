@@ -230,14 +230,15 @@ public final class ComboCatalog {
             return out;
         }
         final Set<String> have = new java.util.HashSet<>();
-        for (final ZoneType z : new ZoneType[] { ZoneType.Battlefield, ZoneType.Hand }) {
+        // the commander is always at hand
+        for (final ZoneType z : new ZoneType[] { ZoneType.Battlefield, ZoneType.Hand, ZoneType.Command }) {
             for (final Card c : ai.getCardsIn(z)) {
                 have.add(AiCardLists.normalize(c.getName()));
             }
         }
         final List<Card> candidates = new ArrayList<>();
         final java.util.Map<Card, Integer> rank = new java.util.HashMap<>();
-        for (final Entry e : entries()) {
+        for (final Entry e : assemblyEntries()) {
             Set<String> empty = null;
             int open = 0;
             for (final Set<String> slot : e.slots) {
@@ -255,7 +256,7 @@ public final class ComboCatalog {
             }
             for (final Card c : pool) {
                 if (empty.contains(AiCardLists.normalize(c.getName())) && !c.isLand()) {
-                    final int r = (e.type == Type.WIN ? 200 : 100) - c.getCMC();
+                    final int r = (e.pair ? 150 : e.type == Type.WIN ? 200 : 100) - c.getCMC();
                     if (!rank.containsKey(c) || rank.get(c) < r) {
                         rank.put(c, r);
                     }

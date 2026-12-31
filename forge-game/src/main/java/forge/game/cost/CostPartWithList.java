@@ -30,8 +30,8 @@ public abstract class CostPartWithList extends CostPart {
      */
     private static final long serialVersionUID = 1L;
     /** The lists: one for LKI, one for the actual cards. */
-    private final CardCollection lkiList = new CardCollection();
-    protected final CardCollection cardList = new CardCollection();
+    private CardCollection lkiList = new CardCollection();
+    protected CardCollection cardList = new CardCollection();
 
     private boolean intrinsic = true;
 
@@ -63,6 +63,22 @@ public abstract class CostPartWithList extends CostPart {
         lkiList.clear();
         cardList.clear();
         table.clear();
+        forgetBoard();
+    }
+
+    /** The table remembers the whole board, whose cards remember the boards of their own costs, and so on back through the game. */
+    private void forgetBoard() {
+        table = new CardZoneTable();
+    }
+
+    /** With lists of its own: copies are paid in other games, also several at the same time. */
+    @Override
+    public CostPart copy() {
+        final CostPartWithList res = (CostPartWithList) super.copy();
+        res.lkiList = new CardCollection(lkiList);
+        res.cardList = new CardCollection(cardList);
+        res.forgetBoard();
+        return res;
     }
 
     /**
@@ -143,6 +159,7 @@ public abstract class CostPartWithList extends CostPart {
             }
         }
         handleChangeZoneTrigger(payer, ability, targetCards);
+        forgetBoard();
         return true;
     }
 

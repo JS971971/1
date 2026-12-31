@@ -163,6 +163,9 @@ public final class ComboGuard {
         if (LifeDrawGuard.reckless(ai, sa, plan)) {
             return "life-draw-reckless";
         }
+        if (LifeDrawGuard.drawsOut(ai, sa, plan)) {
+            return "draws-own-library-out";
+        }
         // Void Mirror and Chalice of the Void (anyone's) counter spells: a free spell is countered by either of them
         final String walled = counterWall(ai, sa, host);
         if (walled != null) {

@@ -9,6 +9,7 @@ import forge.util.Localizer;
  */
 public enum EMenuGroup {
     SANCTIONED ("lblPlayMode"),
+    NIGHTS ("lblCommanderNights"),
     ONLINE ("lblOnlineMultiplayer"),
     QUEST ("lblQuests"),
     PUZZLE ("lblPuzzles"),

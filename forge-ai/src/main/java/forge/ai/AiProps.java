@@ -198,6 +198,12 @@ public enum AiProps {
     // Games with several opponents (Commander pods); none of these does anything in a duel. See simulation.TableView.
     /** Look at the whole table: every opponent's turn is played out, and the leader's board counts for more. */
     TABLE_AWARE("true"),
+    /** Look for combos by trying lines of the own cards out (see ComboSeeker): any loop, with any number of opponents. */
+    COMBO_SEEKING("true"),
+    /** The time one search for a combo may take, in tenths of a second. */
+    COMBO_SEEK_TENTHS("30"),
+    /** The first turn (of the player, not of the table) on which a combo is gone for: the "no early combos" of a friendly table. 99 = never. */
+    COMBO_FROM_TURN("0"),
     /** Percent: how much opponents' life totals and knocking a player out matter (0-400). */
     TABLE_AGGRESSION("100"),
     /** Percent of the attention that goes to the strongest opponent (0-100, about 33 = everyone alike). */

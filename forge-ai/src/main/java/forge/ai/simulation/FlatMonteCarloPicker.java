@@ -87,6 +87,14 @@ public final class FlatMonteCarloPicker {
     static final int LOOKAHEAD_PERCENT_MOBILE = 35;
     /** On a phone the (expensive) look at the opponent's turn is only done for decisions with at most this many lines. */
     static final int MOBILE_LOOKAHEAD_MAX_CANDIDATES = 3;
+    // The larger search of a fast phone, see Config.mobileStrong().
+    static final int STRONG_DECISION_MS = 2000;
+    static final int STRONG_TURN_MS = 9000;
+    /** With more of the heap than this in use after a collection, a fast phone gets the ordinary phone search. */
+    private static final double STRONG_HEAP_LIMIT = 0.6;
+    /** The larger search needs room for several games at a time. */
+    private static final long STRONG_MIN_HEAP = 384L << 20;
+    private static long lastStrongGc;
 
     private static final int HOLD_VALUE_PER_CMC = 14;
     private static final int HOLD_COUNTER_VALUE_PER_CMC = 22;
@@ -143,6 +151,23 @@ public final class FlatMonteCarloPicker {
     }
 
     private FlatMonteCarloPicker() {
+    }
+
+    /** Whether there is room for the larger phone search. Used memory is partly garbage: when it looks full, collect once and look again. */
+    static synchronized boolean roomForStrong() {
+        final Runtime rt = Runtime.getRuntime();
+        if (rt.maxMemory() < STRONG_MIN_HEAP) {
+            return false;
+        }
+        if (rt.totalMemory() - rt.freeMemory() <= rt.maxMemory() * STRONG_HEAP_LIMIT) {
+            return true;
+        }
+        final long now = System.nanoTime();
+        if (now - lastStrongGc > TimeUnit.SECONDS.toNanos(5)) {
+            System.gc();
+            lastStrongGc = System.nanoTime();
+        }
+        return rt.totalMemory() - rt.freeMemory() <= rt.maxMemory() * STRONG_HEAP_LIMIT;
     }
 
     /** A phone or tablet gives the app a few hundred MB: search less there. */
@@ -352,6 +377,33 @@ public final class FlatMonteCarloPicker {
             opponentLookaheadPercent = Math.max(opponentLookaheadPercent, LOOKAHEAD_PERCENT_MOBILE);
             lookaheadMaxCandidates = MOBILE_LOOKAHEAD_MAX_CANDIDATES;
             opponentResponses = false; // an extra heuristic decision for every spell: more than a phone can spend
+            return this;
+        }
+
+        /**
+         * For a fast phone whose owner asks for it: the lines, samples and lookahead of a desktop, with as many threads
+         * as the phone can spare and a little more time. When the heap is nearly full it stays at the ordinary phone search.
+         */
+        public Config mobileStrong(final AiController ai, final Player player) {
+            mobileLite();
+            if (!roomForStrong()) {
+                return this;
+            }
+            maxCandidates = Math.max(maxCandidates, MAX_CANDIDATES_DESKTOP);
+            rolloutsPerCandidate = Math.max(rolloutsPerCandidate, MAX_ROLLOUTS_DESKTOP);
+            extraRounds = Math.max(extraRounds, MAX_EXTRA_ROUNDS_DESKTOP);
+            extraCandidates = Math.max(extraCandidates, MAX_EXTRA_CANDIDATES_DESKTOP);
+            targetVariants = Math.max(targetVariants, MAX_TARGET_VARIANTS_DESKTOP);
+            broadDiscovery = true;
+            considerHolding = true;
+            budgetNanos = Math.max(budgetNanos, TimeUnit.MILLISECONDS.toNanos(STRONG_DECISION_MS));
+            turnBudgetNanos = Math.max(turnBudgetNanos, TimeUnit.MILLISECONDS.toNanos(STRONG_TURN_MS));
+            opponentLookaheadPercent = Math.max(opponentLookaheadPercent, LOOKAHEAD_PERCENT_DESKTOP);
+            lookaheadMaxCandidates = 0; // for every decision, not only the small ones
+            workers = Math.max(workers, RolloutPool.strongPhoneWorkers(intProp(ai, AiProps.FLAT_MC_THREADS, 0, 64)));
+            if (ai.getBoolProperty(AiProps.TABLE_AWARE) && intProp(ai, AiProps.TABLE_LOOKAHEAD_TURNS, 0, 7) == 0) {
+                tableTurns = Math.max(1, player.getOpponents().size());
+            }
             return this;
         }
 

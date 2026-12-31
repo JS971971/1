@@ -43,6 +43,7 @@ import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.localinstance.skin.FSkinProp;
 import forge.model.FModel;
 import forge.screens.home.gauntlet.*;
+import forge.screens.home.nights.VSubmenuCommanderNights;
 import forge.screens.home.rogue.VSubmenuRogueMap;
 import forge.screens.home.rogue.VSubmenuRogueStart;
 import forge.screens.home.online.VSubmenuOnlineDecks;
@@ -150,6 +151,7 @@ public enum VHomeUI implements IVTopLevelUI {
         allSubmenus.add(VSubmenuGauntletCommanderQuick.SINGLETON_INSTANCE);
         allSubmenus.add(VSubmenuGauntletCommanderBuild.SINGLETON_INSTANCE);
 
+        allSubmenus.add(VSubmenuCommanderNights.SINGLETON_INSTANCE);
         allSubmenus.add(VSubmenuRogueStart.SINGLETON_INSTANCE);
         allSubmenus.add(VSubmenuRogueMap.SINGLETON_INSTANCE);
 

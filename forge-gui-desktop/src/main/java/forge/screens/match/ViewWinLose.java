@@ -102,6 +102,11 @@ public class ViewWinLose implements IWinLoseView<FButton> {
             case RogueCommander:
                 control = new RogueWinLose(this, game0, matchUI);
                 break;
+            case Commander:
+                if (forge.gamemodes.nights.CommanderNights.isNight(game0.getId())) {
+                    control = new NightsWinLose(this, game0, matchUI);
+                }
+                break;
             default: // will catch it after switch
                 break;
         }

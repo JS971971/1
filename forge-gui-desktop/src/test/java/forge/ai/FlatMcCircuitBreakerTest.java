@@ -279,4 +279,18 @@ public class FlatMcCircuitBreakerTest extends FlatMcTestBase {
         game.AI_FLAT_MONTE_CARLO_LITE = false;
         assertFalse(game.getAIFlatMonteCarloLite());
     }
+
+    @Test
+    public void aFastPhoneGetsTheDesktopSearchWhenAskedFor() {
+        setUpGame();
+        game.AI_FLAT_MONTE_CARLO_LITE = true;
+        final FlatMonteCarloPicker.Config lite = config();
+        game.AI_FLAT_MONTE_CARLO_STRONG = true;
+        final FlatMonteCarloPicker.Config c = config();
+        assertEquals(c.lookaheadMaxCandidates, 0, "looks ahead on every decision");
+        assertTrue(c.maxCandidates >= 8);
+        assertTrue(c.rolloutsPerCandidate + c.extraRounds >= 14);
+        assertTrue(c.workers >= lite.workers);
+        assertTrue(c.budgetNanos > lite.budgetNanos);
+    }
 }

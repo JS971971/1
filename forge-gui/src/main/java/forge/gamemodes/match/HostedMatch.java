@@ -204,6 +204,8 @@ public class HostedMatch {
         game.AI_FLAT_MONTE_CARLO_MAX = !forge.gui.GuiBase.isMobile();
         // ...and a phone gets the lite settings (attack search, cheap lookahead) instead of the bare profile values.
         game.AI_FLAT_MONTE_CARLO_LITE = forge.gui.GuiBase.isMobile();
+        // ...or, if the player asks for it, as much of the desktop search as a fast phone can carry.
+        game.AI_FLAT_MONTE_CARLO_STRONG = game.AI_FLAT_MONTE_CARLO_LITE && FModel.getPreferences().getPrefBoolean(FPref.MATCH_AI_PHONE_STRONG);
 
         StaticData.instance().setSourceImageForClone(FModel.getPreferences().getPrefBoolean(FPref.UI_CLONE_MODE_SOURCE));
 

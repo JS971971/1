@@ -208,7 +208,7 @@ public class ForgePreferences extends AbstractPreferences<ForgePreferences.FPref
         CHECK_SNAPSHOT_AT_STARTUP("true"),
         MAX_LOG_FILES("10"), // applied per category: up to N forge.*.log backups AND N network log entries
 
-        NEW_GAME_SCREEN("Constructed"),
+        NEW_GAME_SCREEN("CommanderNights"),
         LOAD_GAME_SCREEN("BoosterDraft"),
         PLAY_ONLINE_SCREEN("Lobby"),
 
@@ -217,6 +217,7 @@ public class ForgePreferences extends AbstractPreferences<ForgePreferences.FPref
         SUBMENU_ONLINE ("false"),
         SUBMENU_GAUNTLET ("false"),
         SUBMENU_ROGUE ("true"),
+        SUBMENU_NIGHTS ("true"),
         SUBMENU_QUEST ("false"),
         SUBMENU_PUZZLE("false"),
         SUBMENU_SETTINGS ("false"),
@@ -227,6 +228,7 @@ public class ForgePreferences extends AbstractPreferences<ForgePreferences.FPref
         MATCH_AI_SIDEBOARDING_MODE("AI"),
         MATCH_AI_TIMEOUT("5"),
         MATCH_AI_FLAT_MONTE_CARLO("true"),
+        MATCH_AI_PHONE_STRONG("false"),
         UI_ENABLE_AI_CHEATS ("false"),
         //MATCH_EXPERIMENTAL_RESTORE("false"),
 
